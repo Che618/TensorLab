@@ -1,7 +1,7 @@
-﻿# TensorLab
+﻿# TensorLab V4
 
-TensorLab V3 is a static site in `dist/`. The GitHub Actions workflow publishes it to GitHub Pages whenever `dist/` changes on `main`.
+This repository contains the V4 local application. On Windows with Python 3.11 or 3.12 (64 bit), run `start.bat`. It creates a virtual environment, installs `requirements.txt`, and starts the local web app. The Python service, OCR engine, SQLite data, and processing API run on your computer.
 
-After the first successful workflow run, open <https://che618.github.io/TensorLab/>. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
+GitHub Pages can host static files only, so it cannot run the V4 Python backend. The Pages URL shows a deployment notice; use `start.bat` for the full application.
 
-To run the same site locally, use `python start.py` on Python 3.9 or later, then open <http://127.0.0.1:8765/>.
+See [验收与接入说明.md](验收与接入说明.md) for deployment, verification, and feature boundaries. Run `python verify.py` in an environment with the listed dependencies to exercise the local processing and policy contracts.
