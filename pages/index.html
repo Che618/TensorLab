@@ -1,17 +1,22 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TensorLab V4 · 本地部署</title>
+<meta name="description" content="TensorLab V4 本地张量加工应用部署说明">
+<title>TensorLab V4 · 本地应用</title>
 <style>
-body{font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif;max-width:760px;margin:12vh auto;padding:0 24px;color:#193449;background:#f2f5f7}main{background:#fff;padding:32px;border-radius:16px;box-shadow:0 8px 32px #19344912}h1{margin-top:0}a{color:#087e80}code{background:#eef3f5;padding:2px 6px;border-radius:4px}
+:root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#193449;background:#f2f5f7}body{margin:0;padding:12vh 24px}main{max-width:760px;margin:auto;background:#fff;padding:32px;border-radius:16px;box-shadow:0 8px 32px #19344912}h1{margin-top:0}a{color:#087e80}code{background:#eef3f5;padding:2px 6px;border-radius:4px}li{margin:10px 0}
 </style>
 </head>
 <body><main>
 <h1>TensorLab V4</h1>
-<p>完整应用需要本地 Python 服务。GitHub Pages 只提供静态托管，无法运行 OCR、SQLite 和任务 API。</p>
-<p>请从 <a href="https://github.com/Che618/TensorLab">GitHub 仓库</a>下载或克隆项目，在 Windows 电脑上双击 <code>start.bat</code>。首次启动会创建虚拟环境并安装依赖。</p>
-<p>部署、验收步骤和功能边界见仓库中的 <a href="https://github.com/Che618/TensorLab/blob/main/%E9%AA%8C%E6%94%B6%E4%B8%8E%E6%8E%A5%E5%85%A5%E8%AF%B4%E6%98%8E.md">验收与接入说明</a>。</p>
+<p>完整应用需要本地 Python 服务，用于运行任务供给 API、SQLite 记录和浏览器端的张量加工流程。</p>
+<ol>
+<li>从 <a href="https://github.com/Che618/TensorLab">GitHub 仓库</a>下载或克隆项目。</li>
+<li>在 Windows 上双击 <code>start.bat</code>，或运行 <code>python start.py</code>。</li>
+<li>打开 <code>http://127.0.0.1:8765/</code> 使用完整应用。</li>
+</ol>
+<p>操作和验收步骤见仓库中的 <a href="https://github.com/Che618/TensorLab/blob/main/%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.txt">使用说明.txt</a> 与 <a href="https://github.com/Che618/TensorLab/blob/main/%E6%8E%A5%E5%85%A5%E4%B8%8E%E9%AA%8C%E6%94%B6.md">接入与验收.md</a>。</p>
 </main></body>
 </html>
