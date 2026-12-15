@@ -2,21 +2,29 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="TensorLab V4 本地张量加工应用部署说明">
-<title>TensorLab V4 · 本地应用</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f5f7fb">
+<meta name="description" content="TensorLab V4 交互演示，浏览器张量加工与后端任务供给流程可视化。">
+<title>TensorLab V4 · 交互演示</title>
+<link rel="icon" type="image/svg+xml" href="./logo.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="preload" href="./scenes.png" as="image">
+<link rel="stylesheet" href="./lab.css">
+<link rel="stylesheet" href="./demo.css">
 <style>
-:root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#193449;background:#f2f5f7}body{margin:0;padding:12vh 24px}main{max-width:760px;margin:auto;background:#fff;padding:32px;border-radius:16px;box-shadow:0 8px 32px #19344912}h1{margin-top:0}a{color:#087e80}code{background:#eef3f5;padding:2px 6px;border-radius:4px}li{margin:10px 0}
+.supply4{padding:24px;margin:20px 0;line-height:1.65}.cols4{display:grid;grid-template-columns:1.2fr 1fr;gap:30px}.cols4>div{min-width:0}.supply4 h3{margin:20px 0 8px}.supply4 p{margin:7px 0;color:#53647e}.supply4 textarea,.supply4 input,.supply4 select{display:block;width:100%;background:white;padding:10px;border:1px solid #d6dfec;border-radius:8px;margin:8px 0}.supply4 pre{white-space:pre-wrap;overflow-wrap:anywhere}.supply4 summary{cursor:pointer;padding:8px;border-bottom:1px solid #e6ebf3}.supply4 button:disabled{opacity:.5}#summary4{background:#edf4ff;color:#2952a0;padding:12px;border-radius:8px}#status4{color:#98541d}#top nav{overflow-x:auto;flex-shrink:1}.navBtn{white-space:nowrap}@media(max-width:850px){.cols4{grid-template-columns:1fr}}
 </style>
 </head>
-<body><main>
-<h1>TensorLab V4</h1>
-<p>完整应用需要本地 Python 服务，用于运行任务供给 API、SQLite 记录和浏览器端的张量加工流程。</p>
-<ol>
-<li>从 <a href="https://github.com/Che618/TensorLab">GitHub 仓库</a>下载或克隆项目。</li>
-<li>在 Windows 上双击 <code>start.bat</code>，或运行 <code>python start.py</code>。</li>
-<li>打开 <code>http://127.0.0.1:8765/</code> 使用完整应用。</li>
-</ol>
-<p>操作和验收步骤见仓库中的 <a href="https://github.com/Che618/TensorLab/blob/main/%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.txt">使用说明.txt</a> 与 <a href="https://github.com/Che618/TensorLab/blob/main/%E6%8E%A5%E5%85%A5%E4%B8%8E%E9%AA%8C%E6%94%B6.md">接入与验收.md</a>。</p>
-</main></body>
+<body class="workbench">
+<aside class="demoBanner" aria-label="演示环境">
+<div><span class="demoDot"></span><strong>交互演示</strong><span>张量加工在浏览器实算 · 供给 API、模型回包与策略管理使用演示数据</span></div>
+<button type="button" data-demo="open">查看后端流程 <span aria-hidden="true">↗</span></button>
+</aside>
+<input type="file" id="upload" hidden>
+<header id="top"></header>
+<main id="app" class="wrap"></main>
+<div id="toast" role="status"></div>
+<dialog id="modal" aria-labelledby="modal-title"></dialog>
+<script type="module" src="./lab.mjs"></script>
+</body>
 </html>

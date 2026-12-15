@@ -4,6 +4,6 @@ TensorLab V4 是一个本地运行的张量加工演示应用，包含图像与�
 
 在 Windows 上双击 `start.bat`，或运行 `python start.py`，然后访问 `http://127.0.0.1:8765/`。项目不需要安装第三方 Python 包；完整前端位于 `dist/`，本地服务负责同源任务供给 API。
 
-GitHub Pages 只能托管静态文件，无法运行 Python 服务或 SQLite。Pages 地址提供部署说明；要使用完整功能，请下载仓库后在本机运行 `start.bat`。
+GitHub Pages 提供交互演示，沿用 `dist/` 的浏览器张量加工、缓存和对比实验。发布时以 `pages/` 的演示适配层模拟任务供给 API、模型回包、审核和策略管理，并可展开查看流程。供给演示数据保存在当前浏览器，模型回包和用量均为固定演示数据。运行真实 Python 服务和网关接入请在本机使用 `start.bat`。
 
 操作和接入边界见 [`使用说明.txt`](使用说明.txt) 与 [`接入与验收.md`](接入与验收.md)。离线合约验证可运行 `python verify.py`。

@@ -1,4 +1,4 @@
-﻿name: Deploy TensorLab Pages notice
+name: Deploy TensorLab interactive demo
 
 on:
   push:
@@ -22,10 +22,16 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Upload Pages notice
+      - name: Assemble interactive demo
+        run: |
+          mkdir -p _site
+          cp -a dist/. _site/
+          cp -a pages/. _site/
+          touch _site/.nojekyll
+      - name: Upload interactive demo
         uses: actions/upload-pages-artifact@v3
         with:
-          path: pages
+          path: _site
 
   deploy:
     environment:
