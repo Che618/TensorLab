@@ -290,4 +290,3 @@ try{
  try{x=await call('state',{id:sessionStorage.getItem('rsi.batch')})}catch{x=await call('state')}
  set(x);render()
 }catch(e){main.innerHTML=info('请通过 start.bat 或 python start.py 启动本机服务。'+esc(e.message),true)}
-

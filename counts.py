@@ -42,4 +42,3 @@ if __name__=='__main__':
         FILE.write_text(json.dumps(dict(encoding=tk.name,lengths=data()),sort_keys=True,indent=1),'utf-8')
         print('Unique strings:',len(data()))
     print('Tokenizer ready:',tk.name)
-

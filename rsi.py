@@ -376,4 +376,3 @@ def handle(route,arg):
         return dict(obj,tokenizer=counts.ready(),events=[json.loads(x[0]) for x in db.execute('SELECT body FROM events WHERE ex=? ORDER BY seq DESC LIMIT 80',(e,))],
             batches=[dict(id=k,name=json.loads(raw)['name']) for k,raw in db.execute('SELECT * FROM experiments ORDER BY rowid DESC')],
             connected=bool(os.getenv('LINGMOU_URL')),scopes=SCOPES,budgets=BUDGET,names=NAMES,fields=FIELDS)
-

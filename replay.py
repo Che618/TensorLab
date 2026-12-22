@@ -34,4 +34,3 @@ def validate(ds,entries):
             raise ValueError(f'第 {i+1} 条无效，请核对请求指纹、响应结构和 usage。'+str(e))
     rsi.check(len(models)==1,'每批只能包含同一固定模型的回包。')
     return out,models.pop(),cost
-
