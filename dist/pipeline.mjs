@@ -203,7 +203,7 @@ export function invalidate(cache,key){
  let count=0
  do{
   count=bad.size
-  for(const a of cache.values())if(a.inputs.some(k=>bad.has(k)))bad.add(a.key)
+  for(const a of cache.values())if((bad.has(a.via)||a.inputs.some(k=>bad.has(k))))bad.add(a.key)
  }while(count!==bad.size)
  for(const k of bad)cache.delete(k)
  return bad
@@ -211,31 +211,56 @@ export function invalidate(cache,key){
 export function compatible(a,s){
  return !!(a?.validated&&a.output?.data?.length&&a.checksum?.length===64&&a.key===s.key&&a.version===s.version&&a.inputs?.length===s.inputs.length&&a.inputs.every((k,j)=>k===s.inputs[j]))
 }
-export async function execute(src,c,cache,io,{full=false,prior,onStep}={}){
- const start=performance.now(),task=uid(),spec=await plan(src,c)
+export async function execute(src,c,cache,io,{full=false,prior,onStep,adaptive=false,profile=new Map(),specification,threshold=1.25,convert=false}={}){
+ const start=performance.now(),task=uid(),spec=specification??await plan(src,c)
  const steps=[],outputs=[],pending=new Map(),started=Date.now()
  for(const s of spec){
   const t=performance.now(),i=s.i
   const candidate=full?null:cache.get(s.key)
-  const hit=compatible(candidate,s)&&s.parents.every(j=>steps[j].hit)&&await fingerprint(candidate.output)===candidate.checksum
+  const available=compatible(candidate,s)&&s.parents.every(j=>steps[j].trusted)
+  const stats=profile.get(s.key)||{read:[],build:[]}
+  const median=a=>a.length?[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)]:null
+  const read=median(stats.read),build=median(stats.build)??candidate?.build
+  const cheaper=adaptive&&available&&stats.read.length>=3&&build>0&&read>threshold*build+.2
+  const hit=available&&!cheaper&&await fingerprint(candidate.output)===candidate.checksum
   const prev=prior?.steps?.[i]
-  const reason=hit?'内容、版本、参数与上游一致':full?'指定全量加工':prev&&prev.key===s.key?'缺失、隔离或上游已重建':s.parents.some(j=>!steps[j].hit)?'上游产物已变更或缺失':prev&&prev.op!==s.op?'处理模型或工具已切换':prev?'加工参数变化':'未找到兼容产物'
+  let reason=cheaper?'历史校验开销高于重算，重新生成并比对摘要':hit?'依赖与内容摘要均通过':available?'缓存摘要不一致，已重建':full?'已选择重新执行全部步骤':prev&&prev.key===s.key?'缺失、隔离或上游已重建':s.parents.some(j=>!steps[j].trusted)?'上游产物已变更或缺失':prev&&prev.op!==s.op?'处理模型或工具已切换':prev?'工具参数变化':'未找到兼容产物'
   let a
   try{
    if(hit)a={...candidate,hits:candidate.hits+1}
    else{
-    const output=gate(await processNode(i,src,c,outputs,io))
+    let converted=null
+    if(convert&&!full&&!candidate&&i===3&&src.mode==='text'&&steps[2].trusted&&!extensions.text?.[3]){
+     const alt={...c,end:4,token:c.token==='utf8'?'unicode':'utf8'}
+     const spec=(await plan(src,alt))[3],old=cache.get(spec.key)
+     if(compatible(old,spec)&&await fingerprint(old.output)===old.checksum){
+      const o=old.output,values=o.lengths.map((n,j)=>{
+       const seq=o.data.slice(j*o.shape[1],j*o.shape[1]+n).map(x=>x-1)
+       return alt.token==='utf8'?new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(Uint8Array.from(seq)):String.fromCodePoint(...seq)
+      })
+      if(values.length===outputs[2].data.length&&values.every((v,j)=>v===outputs[2].data[j])){
+       converted=tokenIDs(values,c.token);s.via=spec.key;reason='经原文逐块验证，从 '+alt.token+' 转换至 '+c.token
+      }
+     }
+    }
+    const output=gate(converted??await processNode(i,src,c,outputs,io))
     const checksum=await fingerprint(output)
     a={...s,output,checksum,validated:true,created:Date.now(),task,source:src.hash,hits:candidate?.hits||0,build:performance.now()-t}
    }
   }catch(e){e.stage=s.name;e.passed=i;throw e}
   outputs.push(a.output)
   pending.set(s.key,a)
-  steps.push({...s,checksum:a.checksum,ms:performance.now()-t,hit,reason,origin:a.task,shape:a.output.shape,dtype:a.output.dtype,build:a.build})
+  const elapsed=performance.now()-t
+  const samples=hit?stats.read:stats.build
+  samples.push(elapsed);if(samples.length>9)samples.shift()
+  if(cheaper)stats.read=[]
+  profile.set(s.key,stats)
+  const trusted=hit||!!(cheaper&&candidate.checksum===a.checksum)
+  steps.push({...s,checksum:a.checksum,ms:elapsed,hit,trusted,reason,estimatedRead:read,estimatedBuild:build,origin:a.task,shape:a.output.shape,dtype:a.output.dtype,build:a.build})
   onStep?.(i,hit)
  }
  for(const [k,a] of pending)cache.set(k,a)
- const run={id:task,started,src:src.hash,name:src.name,mode:src.mode,c:{...c},full,steps,hits:steps.filter(x=>x.hit).length,ms:performance.now()-start,work:steps.reduce((n,x)=>n+(x.hit?0:x.ms),0)}
+ const run={id:task,started,src:src.hash,name:src.name,mode:src.mode,c:{...c},full,threshold,steps,hits:steps.filter(x=>x.hit).length,ms:performance.now()-start,work:steps.reduce((n,x)=>n+(x.hit?0:x.ms),0)}
  return {run,outputs,pending}
 }
 export function score(run,ref){
@@ -253,8 +278,18 @@ export async function compare(src,config,scenario,io){
  const t=performance.now(),bundle=raw.get(src.hash),old=bundle.run
  const simple={...old,outputs:bundle.outputs,hits:old.steps.length,work:0,steps:old.steps.map(s=>({...s,hit:true,ms:0}))}
  simple.ms=performance.now()-t
- const ours=(await execute(src,target,mem,io,{prior:warm})).run
- return {scenario,c,target,warm:warm.ms,rows:[ref,simple,ours].map(r=>({...score(r,ref),nodes:r.steps.map(s=>({name:s.name,key:s.key,checksum:s.checksum,ms:s.ms,hit:s.hit}))}))}
+ const keyStart=performance.now()
+ const exact=await plan(src,target)
+ const same=exact.every((s,i)=>s.key===warm.steps[i].key)
+ const whole=(await execute(src,target,new Map(mem),io,{full:!same,prior:warm,specification:exact})).run
+ whole.ms=performance.now()-keyStart
+ const ours=(await execute(src,target,new Map(mem),io,{prior:warm})).run
+ const profile=new Map(),adaptiveCache=new Map(mem)
+ const clock=performance.now()
+ for(let k=0;k<3;k++)await execute(src,c,adaptiveCache,io,{profile})
+ const calibration=performance.now()-clock
+ const adaptive=(await execute(src,target,adaptiveCache,io,{adaptive:true,profile,prior:warm})).run
+ return {scenario,c,target,calibration,warm:warm.ms,rows:[ref,simple,ours,whole,adaptive].map(r=>({...score(r,ref),nodes:r.steps.map(s=>({name:s.name,key:s.key,checksum:s.checksum,ms:s.ms,hit:s.hit,reason:s.reason}))}))}
 }
 
 // Truncated SVD by power iteration on X^T X, using sparse rows for the products.
@@ -324,11 +359,11 @@ export function summarize(trials){
  const rows=trials[0].rows.map((row,k)=>{
   const set=trials.map(t=>t.rows[k])
   const valid=row.valid.map((_,j)=>set.every(x=>x.valid[j]))
-  const correct=valid.filter((ok,j)=>ok&&row.nodes[j].hit).length
-  return {...row,ms:med(set.map(x=>x.ms)),work:med(set.map(x=>x.work)),
+  const hits=set.reduce((n,x)=>n+x.hits,0),correct=set.reduce((n,x)=>n+x.correct,0)
+  return {...row,rounds:set.length,ms:med(set.map(x=>x.ms)),work:med(set.map(x=>x.work)),
    nodes:row.nodes.map((v,j)=>({...v,ms:med(set.map(x=>x.nodes[j].ms))})),
-   match:valid.every(Boolean),valid,correct,wrong:row.hits-correct,
-   accuracy:row.hits?correct/row.hits:null,error:row.hits?(row.hits-correct)/row.hits:null}
+   match:valid.every(Boolean),valid,hits,correct,wrong:hits-correct,
+   accuracy:hits?correct/hits:null,error:hits?(hits-correct)/hits:null}
  })
  for(const row of rows)row.saving=rows[0].work?1-row.work/rows[0].work:null
  return {scenario,c,target,warm:med(trials.map(t=>t.warm)),rows,trials}

@@ -1,5 +1,13 @@
 .venv/
+_site/
+node_modules/
 data/
 records/
 __pycache__/
 *.py[cod]
+.env
+.env.*
+requests.json
+responses*.json
+experiment-*.json
+TensorLab-*.json

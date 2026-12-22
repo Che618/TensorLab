@@ -4,22 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#f5f7fb">
-<meta name="description" content="TensorLab V4 交互演示，浏览器张量加工与后端任务供给流程可视化。">
-<title>TensorLab V4 · 交互演示</title>
+<meta name="description" content="课题五 · 图像与文本处理、张量生成、相似检索与结果复用实验。">
+<title>数据张量 · TensorLab V7</title>
 <link rel="icon" type="image/svg+xml" href="./logo.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="preload" href="./scenes.png" as="image">
 <link rel="stylesheet" href="./lab.css">
-<link rel="stylesheet" href="./demo.css">
 <style>
 .supply4{padding:24px;margin:20px 0;line-height:1.65}.cols4{display:grid;grid-template-columns:1.2fr 1fr;gap:30px}.cols4>div{min-width:0}.supply4 h3{margin:20px 0 8px}.supply4 p{margin:7px 0;color:#53647e}.supply4 textarea,.supply4 input,.supply4 select{display:block;width:100%;background:white;padding:10px;border:1px solid #d6dfec;border-radius:8px;margin:8px 0}.supply4 pre{white-space:pre-wrap;overflow-wrap:anywhere}.supply4 summary{cursor:pointer;padding:8px;border-bottom:1px solid #e6ebf3}.supply4 button:disabled{opacity:.5}#summary4{background:#edf4ff;color:#2952a0;padding:12px;border-radius:8px}#status4{color:#98541d}#top nav{overflow-x:auto;flex-shrink:1}.navBtn{white-space:nowrap}@media(max-width:850px){.cols4{grid-template-columns:1fr}}
-</style>
+</style><link rel="stylesheet" href="./hub.css">
 </head>
 <body class="workbench">
-<aside class="demoBanner" aria-label="演示环境">
-<div><span class="demoDot"></span><strong>交互演示</strong><span>张量加工在浏览器实算 · 供给 API、模型回包与策略管理使用演示数据</span></div>
-<button type="button" data-demo="open">查看后端流程 <span aria-hidden="true">↗</span></button>
-</aside>
 <input type="file" id="upload" hidden>
 <header id="top"></header>
 <main id="app" class="wrap"></main>

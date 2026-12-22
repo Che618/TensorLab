@@ -1,24 +1,17 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#f5f7fb">
-<meta name="description" content="课题五 · 文本和图像张量加工、依赖感知复用与局部重建对比实验。">
-<title>张量库按需供给 · TensorLab V4</title>
-<link rel="icon" type="image/svg+xml" href="./logo.svg">
-<link rel="stylesheet" href="./style.css">
-<link rel="preload" href="./scenes.png" as="image">
-<link rel="stylesheet" href="./lab.css">
-<style>
-.supply4{padding:24px;margin:20px 0;line-height:1.65}.cols4{display:grid;grid-template-columns:1.2fr 1fr;gap:30px}.cols4>div{min-width:0}.supply4 h3{margin:20px 0 8px}.supply4 p{margin:7px 0;color:#53647e}.supply4 textarea,.supply4 input,.supply4 select{display:block;width:100%;background:white;padding:10px;border:1px solid #d6dfec;border-radius:8px;margin:8px 0}.supply4 pre{white-space:pre-wrap;overflow-wrap:anywhere}.supply4 summary{cursor:pointer;padding:8px;border-bottom:1px solid #e6ebf3}.supply4 button:disabled{opacity:.5}#summary4{background:#edf4ff;color:#2952a0;padding:12px;border-radius:8px}#status4{color:#98541d}#top nav{overflow-x:auto;flex-shrink:1}.navBtn{white-space:nowrap}@media(max-width:850px){.cols4{grid-template-columns:1fr}}
-</style></head>
-<body class="workbench">
-<input type="file" id="upload" hidden>
-<header id="top"></header>
-<main id="app" class="wrap"></main>
-<div id="toast" role="status"></div>
-<dialog id="modal" aria-labelledby="modal-title"></dialog>
-<script type="module" src="./lab.mjs"></script>
-</body>
-</html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TensorLab V8 · 预算实验台</title>
+<link rel="stylesheet" href="./v8.css">
+<link rel="icon" href="./logo.svg"><link rel="stylesheet" href="./rsi.css">
+</head>
+<body>
+<aside><a class="logo" href="#home"><img src="./logo.svg" width="33" alt="">TensorLab</a>
+<nav></nav><div class="bottom">课题五 · 本地科研平台<br><a href="./v7.html">V7 实验室 ↗</a></div></aside>
+<div class="surface"><header><b id="crumb">实验概览</b><div class="row"><span class="pill" id="version"></span><select aria-label="实验批次" id="batch"></select><button data-op="settings">实验参数</button></div></header>
+<main>正在加载实验记录…</main></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="popup"><div id="modal"></div><form method="dialog"><button>关闭</button></form></dialog>
+<script type="module" src="./v8.mjs"></script>
+</body></html>

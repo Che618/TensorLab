@@ -1,0 +1,17 @@
+body .banner{background:linear-gradient(115deg,#123354,#154774 56%,#145a67);padding:24px 28px;border-radius:15px;color:white;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+.banner span,.banner p,.banner small{color:#d4e6f6}.banner h2,.banner strong{display:block;font-size:29px;font-weight:650;letter-spacing:-.03em}
+.banner p{margin:0}.bottom a{color:#c1dcff}.icon{flex-shrink:0}
+body .sub{padding-bottom:13px;border-bottom:1px solid #d9e2ed}
+body .sub button{font-size:13px;border-radius:18px;padding:8px 13px}
+.plot{width:100%;display:block}.plot text{font-size:12px;text-anchor:middle;fill:#39516a}
+body .metric strong{font-size:clamp(18px,1.6vw,27px);overflow-wrap:anywhere}
+body .track{margin-top:18px}.track i{transition:width .18s}
+body .panel>.spread:first-child{margin-bottom:12px}
+.empty{padding:18px;background:#f5f8fc;border-radius:10px;text-align:center}
+body [hidden]{display:none!important}body .panel+.row{margin-top:14px}
+body dialog{width:min(740px,95vw)}body .panel summary{overflow-wrap:anywhere}
+body .panel td{max-width:450px;white-space:normal;min-width:72px;overflow-wrap:anywhere}
+body .steps button.selected:hover{color:white}
+@media(max-width:760px){body .banner{padding:17px}.banner h2,.banner strong{font-size:23px}body .bottom{display:none}body header{position:static}body .panel td{min-width:88px}}
+
+.flow>div{padding:16px;background:#f7f9fd;border:1px solid #dce4ee;border-radius:10px;display:flex;flex-direction:column;gap:8px}.flow>div small{color:#5d7188}

@@ -18,6 +18,10 @@ def check():
     call('review',dict(a,approved=True))
     hit=call('tasks',args)
     assert hit['hit'] and call('execute',hit)['body']==answer['body'] and len(sent)==1
+    rule=call('tasks',dict(args,mode='Rule',text='请详细分析'))
+    assert rule['budget']==512 and len(sent)==1
+    call('execute',dict(rule,allow_call=True))
+    assert '512' in sent[-1]['messages'][0]['content'] and sent[-1]['max_tokens']==2048
     args['mode']='ETT-Z'
     assert '待接入' in call('execute',dict(call('tasks',args),allow_call=True))['error']
     supply.predict=lambda q,v:32

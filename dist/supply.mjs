@@ -1,14 +1,28 @@
-export {request as api} from './supply-api.mjs'
-import {request as api,isDemo} from './supply-api.mjs'
+export const browserMode=globalThis.document?.querySelector('meta[name="tensorlab-runtime"]')?.content==='browser'
+export async function api(path,data={}){
+ if(browserMode){
+  const {browserCall}=await import('./browser-api.mjs')
+  const result=await browserCall(path,data)
+  if(result.error)throw Error(result.error)
+  return result
+ }
+ const response=await fetch('/api/task-supply/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(!response.ok)throw Error('请使用 TensorLab V7 的 start.py 启动服务')
+ const value=await response.json()
+ if(value.error)throw Error(value.error)
+ return value
+}
 export const screen=()=>`<section class="panel supply4">
 <h2>任务供给 · 算法与执行记录</h2>
 <p id="contract"></p><div id="summary4"></div>
 <div class="cols4"><div>
 <h3>01　检查复用条件</h3><p id="resource4"></p><div id="nodes4"></div>
 <h3>02　生成预算</h3>
-<p>仅在需要生成新答案时使用。发送内容以文本框为准，图片只关联加工记录，不发送像素。</p>
+<p>仅在需要生成新答案时使用。发送内容以文本框为准，图片只关联工具运行记录，不发送像素。</p>
 <input id="model4" placeholder="目标模型名或版本（与网关一致）">
-<select id="mode4"><option>Baseline</option><option>ETT-Z</option><option>ETT-O</option></select>
+<input id="fields4" placeholder="选填 JSON 必填字段，例如 设备号,温度,单位">
+<select id="mode4"><option>Baseline</option><option value="Rule">规则预算 · 无需训练</option><option>ETT-Z</option><option>ETT-O</option></select>
+<small>规则预算根据问题字数和分析类关键词给出输出建议，仅供对照。检查计划不会调用模型。</small>
 <textarea id="q4" rows="6" placeholder="输入问题，可附加当前文档内容"></textarea>
 <button id="insert4" class="secondary sm">附加当前正文</button>
 <button id="plan4" class="primary sm">检查供给计划</button>
@@ -29,7 +43,7 @@ export function mount(run,outputs,ready){
    if(!el('summary'))return
    el('summary').textContent='当前策略 '+v.version+'　·　复用 '+(v.reuse?'开启':'关闭')+'　·　估计器 '+(v.estimator==='unconfigured'?'待接入':v.estimator)+'　·　灵眸 '+(v.gateway?'已配置地址':'待接入')
    el('events').replaceChildren()
-   const titles={reuse:'加工复用',decision:'供给计划',result:'结果登记',feedback:'质量反馈',quality:'人工审核',failure:'未执行成功',execution:isDemo?'演示用量':'实际用量',budget:'预算提示'}
+   const titles={reuse:'结果复用',decision:'供给计划',result:'结果登记',feedback:'质量反馈',quality:'人工审核',failure:'未执行成功',execution:'实际用量',budget:'预算提示'}
    for(const r of v.records){
     const item=document.createElement('details'),title=document.createElement('summary'),block=document.createElement('pre')
     title.textContent='#'+r.seq+'　'+(titles[r.kind]||r.kind)+'　'+r.tid.slice(0,8)
@@ -53,14 +67,14 @@ export function mount(run,outputs,ready){
  el('insert').disabled=!ready||run.mode!=='text'
  el('insert').onclick=()=>{el('q').value+='\n'+(outputs[1]||outputs[0]).data;reset()}
  function reset(){plan=null;el('go').disabled=true;status('')}
- for(let key of ['model','q','mode'])el(key).oninput=reset
+ for(let key of ['model','q','mode','fields'])el(key).oninput=reset
  el('plan').onclick=()=>safe(async()=>{
    reset();el('review').hidden=true;el('answer').textContent=''
-   const req=()=>({runId:run.id,model:el('model').value,text:el('q').value,mode:el('mode').value})
+   const req=()=>({runId:run.id,model:el('model').value,text:el('q').value,mode:el('mode').value,fields:el('fields').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean)})
    const d=req();await api('register',{run})
    const p=await api('tasks',d)
    if(JSON.stringify(req())!==JSON.stringify(d))return reset()
-   plan=p;status(p.hit?'命中已审核答案，无需调用模型。':isDemo?'未命中。执行将使用固定演示回包和 Token 用量。':'未命中。执行时将按所选模式尝试调用网关，可能产生费用。')
+   plan=p;status(p.hit?'命中已审核答案，无需调用模型。':(p.budget?'规则建议 '+p.budget+' 个输出 Token。':'')+'未命中。执行时将按所选模式尝试调用网关，可能产生费用。')
    el('go').disabled=false;el('go').textContent=p.hit?'读取历史答案':'执行生成';await refresh()
  })
  el('go').onclick=()=>safe(async()=>{

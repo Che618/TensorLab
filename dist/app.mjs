@@ -30,7 +30,7 @@ const curr=()=>sessions[mode],cfg=()=>curr().config,res=()=>curr().result
 const resultPlan=()=>res()?.p||plan(cfg(),db)
 function notice(msg){clearTimeout(noticeTimer);$('#toast').textContent=msg;$('#toast').classList.add('visible');noticeTimer=setTimeout(()=>$('#toast').classList.remove('visible'),2700)}
 function header(){
- $('#top').innerHTML='<div class="wrap navWrap">'+'<a href="./" class="brand"><img src="./logo.svg" alt="">TensorLab</a>'+'<nav aria-label="主导航">'+[['home','grid','应用案例'],['assets','db','资源目录'],['history','history','运行记录']].map(([a,i,t])=>btn(a,ico(i,17)+t,'navBtn '+(page===a?'on':''),page===a?'aria-current="page"':'')).join('')+'</nav><div class="headTools"><a href="./">加工工作台</a>'+btn('guide',ico('book',18)+'演示指南','plain')+'<i class="sep"></i>'+iconBtn('fullscreen',document.fullscreenElement?'shrink':'expand',document.fullscreenElement?'退出全屏':'全屏演示')+'</div></div>'
+ $('#top').innerHTML='<div class="wrap navWrap">'+'<a href="./" class="brand"><img src="./logo.svg" alt="">TensorLab</a>'+'<nav aria-label="主导航">'+[['home','grid','应用案例'],['assets','db','资源目录'],['history','history','运行记录']].map(([a,i,t])=>btn(a,ico(i,17)+t,'navBtn '+(page===a?'on':''),page===a?'aria-current="page"':'')).join('')+'</nav><div class="headTools"><a href="./tools.html">图文处理</a>'+btn('guide',ico('book',18)+'演示指南','plain')+'<i class="sep"></i>'+iconBtn('fullscreen',document.fullscreenElement?'shrink':'expand',document.fullscreenElement?'退出全屏':'全屏演示')+'</div></div>'
 }
 function pageTitle(title,actions){
  return '<div class="pageTitle"><div class="titleLeft"><h1>'+title+'</h1>'+btn('method',ico('flask',15)+'模拟数据','simtag','title="查看模拟口径"')+'</div><div class="actions">'+btn('reset',ico('reset',16)+'重置演示','plain')+actions+'</div></div>'

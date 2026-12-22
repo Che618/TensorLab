@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys, os, webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-import json,threading,supply
+import json,threading,supply,resources,rsi
 lock=threading.Lock()
 class Static(SimpleHTTPRequestHandler):
     def do_POST(self):
@@ -9,9 +9,16 @@ class Static(SimpleHTTPRequestHandler):
             return self.send_error(403)
         try:
             n=int(self.headers['Content-Length'])
-            if not 0<n<=4000000:raise ValueError('计划过大，请减小输入')
+            route=self.path.split('/')[-1]
+            if not 0<n<=(96000000 if route in ('archive','ocr','embeddings') else 10000000):raise ValueError('提交过大，请减小输入')
             d=json.loads(self.rfile.read(n))
-            with lock:res=supply.handle(self.path.split('/')[-1],d)
+            with lock:
+                if route.startswith('v8-'):
+                    import v8
+                    res=v8.handle(route[3:],d)
+                elif route.startswith('rsi-'):res=rsi.handle(route,d)
+                elif route in ('assets','archive','restore','ocr','embeddings'):res=resources.handle(route,d)
+                else:res=supply.handle(route,d)
         except Exception as e:res=dict(error=str(e))
         self.send_response(200)
         self.send_header('Content-Type','application/json')
@@ -29,7 +36,7 @@ if __name__=='__main__':
     url='http://127.0.0.1:%s/'%port
     try:
         with ThreadingHTTPServer(('127.0.0.1',port),Static) as server:
-            print('TensorLab V4  '+url+'   Press Ctrl+C to stop.', flush=True)
+            print('TensorLab V8  '+url+'   Press Ctrl+C to stop.', flush=True)
             if '--no-browser' not in sys.argv: webbrowser.open(url)
             server.serve_forever()
     except KeyboardInterrupt: pass

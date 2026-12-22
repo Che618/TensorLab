@@ -1,10 +1,13 @@
 import {pixels,digest} from './pipeline.mjs'
+import {scienceCases,scienceText} from './science.mjs'
 export const pictures=['城市主干道','路口行人','滨海公路']
 export const examples=[
- ['海洋温盐观测','研究团队沿大陆架布设了十二个观测站，记录海水温度、盐度和采样深度。每个站位均保留原始传感器读数，以便与校准后的温盐剖面逐层对照。\n\n温度传感器在航次开始和结束时分别进行校准。深层海水的温度变化较小，近岸浅层温度则受太阳辐射与潮汐的共同影响。清洗时保留质量标志和仪器编号。\n\n盐度由电导率、温度和压力计算得到。研究人员将观测剖面插值到统一的深度网格，标记缺测值，并比较不同水团之间的盐度差异。\n\n海洋分层结构与季节有关。研究团队根据密度梯度识别混合层边界，并使用相邻站位的温盐剖面核查异常。原始记录与派生变量按航次、站位和时间关联。\n\n本段为合成的科学观测说明，供文档加工与检索演示使用。'],
+ ['海洋温盐观测','研究团队沿大陆架布设了十二个观测站，记录海水温度、盐度和采样深度。每个站位均保留原始传感器读数，以便与校准后的温盐剖面逐层对照。\n\n温度传感器在航次开始和结束时分别进行校准。深层海水的温度变化较小，近岸浅层温度则受太阳辐射与潮汐的共同影响。清洗时保留质量标志和仪器编号。\n\n盐度由电导率、温度和压力计算得到。研究人员将观测剖面插值到统一的深度网格，标记缺测值，并比较不同水团之间的盐度差异。\n\n海洋分层结构与季节有关。研究团队根据密度梯度识别混合层边界，并使用相邻站位的温盐剖面核查异常。原始记录与派生变量按航次、站位和时间关联。\n\n本段为合成的科学观测说明，供文档解析与检索演示使用。'],
  ['遥感影像处理','研究区覆盖沿海湿地与城市交界区域，采集两个季节的多光谱遥感影像。先将影像配准到统一坐标系，再使用云掩码排除受遮挡的像元。\n\n在相同空间分辨率下提取红光、近红外和短波红外波段信息。为便于跨时相比较，保留每幅影像的传感器编号、观测时间与校准系数。\n\n湿地变化分析使用归一化植被指数和水体指数。对存在缺测或云覆盖的区域保留缺失掩码，待后续补充影像后再重建受影响的网格。'],
  ['材料热导实验','样品按不同制备温度分组，每组记录材料成分、厚度、质量和表面状态。实验前将样品置于恒温环境，等待温度稳定后开始测量。\n\n热导率由热扩散系数、密度和比热容计算。每次重复测量均保存原始温度曲线，以便定位仪器漂移并重新拟合。\n\n研究人员对比不同批次的拟合残差和置信区间，检查孔隙率与热导率之间的关系。若更新拟合算法，仅根据原始温度曲线重新计算热扩散系数与下游热导率。']
 ]
+// 追加示例，保留原有三个样例的编号和历史来源。
+examples.push(...scienceCases.map(s=>[s.title,scienceText(s)]))
 let sprite,weights,samples={}
 export async function sample(mode,i){
  const id=mode+i
@@ -17,7 +20,7 @@ export async function sample(mode,i){
   c.getContext('2d').drawImage(sprite,0,i*512,1024,512,0,0,1024,512)
   file=new File([await new Promise(resolve=>c.toBlob(resolve))],pictures[i]+'.png',{type:'image/png'})
  }else file=new File([examples[i][1]],examples[i][0]+'.txt',{type:'text/plain'})
- return samples[id]={...await source(file),sample:i}
+ return samples[id]={...await source(file),sample:i,...(mode==='text'&&i>=3?{scienceCase:scienceCases[i-3].id}:{})}
 }
 export async function source(file){
  if(!file?.size)throw Error('文件为空，请换一个包含内容的文件。')
