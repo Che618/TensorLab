@@ -14,7 +14,7 @@ const table=(titles,rows)=>`<div class="scroll"><table><thead><tr>${titles.map(x
 const metric=(s,v,t,c='')=>`<div class="metric ${c}"><span>${s}</span><strong>${v}</strong><small>${t}</small></div>`
 const select=(id,items,cur)=>`<select id="${id}" aria-label="${id}">${items.map(([v,k])=>`<option value="${esc(v)}" ${v==cur?'selected':''}>${esc(k)}</option>`).join('')}</select>`
 const pages=[
- ['home','算法总览','grid'],['trial','预算试验','tune'],['loop','递归自净化','flow'],['compare','对照与消融','chart'],['review','反馈与发布','shield'],['live','网关实测','chip'],['data','数据准入','verified'],['tools','数据张量','layers']]
+ ['home','算法总览','grid'],['trial','预算试验','tune'],['loop','反馈驱动策略优化','flow'],['compare','对照与消融','chart'],['review','反馈与发布','shield'],['live','网关实测','chip'],['data','数据准入','verified'],['tools','数据张量','layers']]
 let state,report,rows,ds,chosen,action=[2,2],k=1,timer,waiting=false,photo='',draft={}
 const base=[[0,0],[0,0]]
 const policy=i=>i?report.track[i-1].policy:base
@@ -96,7 +96,7 @@ function trials(t){
 }
 function loop(){
  const l=report.track.length,stop=k===l+1,t=report.track[Math.min(k,l)-1],s=t?.after||report.val
- return hero('递归自净化','离线回放。上一轮保留的策略成为下一轮起点。逐次减少输入或降低输出建议，淘汰会引起错误、过度回退或无收益的改动。',link('compare','查看消融对照 →'))+
+ return hero('反馈驱动策略优化','离线回放。上一轮保留的策略成为下一轮起点。逐次减少输入或降低输出建议，淘汰会引起错误、过度回退或无收益的改动。',link('compare','查看消融对照 →'))+
  `<div class="cols">${card('选择一轮',`<div class="steps">${Array.from({length:l+2},(_,i)=>btn('round:'+i,i===l+1?'停止':'R'+i,i===k?'selected':'')).join('')}</div>${chart(Math.min(l,k))}
  <div class="spread">${btn('round:'+(k-1),'← 上一轮','',!k)}<small>验证集 · ${unitLabel()}</small>${btn('round:'+(k+1),'下一轮 →','primary',stop)}</div>`)}
  ${card(stop?'停止搜索':k?'本轮保留的修改':'初始化基线',`<p>${stop?'没有候选同时满足所有约束。':t?esc(t.name):'两种记录均使用全文和完整键名。'}</p><b class="amount">${t&&!stop?n(t.before.total)+' → ':''}${n(s.total)} 单位</b><br><small>验证集首轮正确 ${s.first}/${s.n}　回退用量 ${s.retry}</small>${routes(policy(Math.min(k,l)))}`)}</div>`+

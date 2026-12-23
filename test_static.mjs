@@ -63,7 +63,7 @@ try{
  assert.equal(await p.locator('[data-op^="publish:"]').first().isDisabled(),true)
  await p.locator('aside a[href="#evolve"]').click()
  await p.waitForSelector('.researchTabs a.selected[href="#evolve"]')
- assert.match(await p.locator('main h1').innerText(),/递归自进化/)
+ assert.match(await p.locator('main h1').innerText(),/反馈驱动策略优化/)
  assert.match(await p.locator('main').innerText(),/本轮候选未通过/)
  for(const width of [900,390]){
   await p.setViewportSize({width,height:950})

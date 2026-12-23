@@ -18,7 +18,7 @@ const pre=x=>`<pre>${esc(typeof x==='string'?x:JSON.stringify(x,null,2))}</pre>`
 const details=(s,h)=>`<details><summary>${s}</summary>${h}</details>`
 const table=(heads,rows)=>rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="empty">暂无相应记录</p>'
 const select=(id,items,current)=>`<select id="${id}">${items.map(([v,t,off])=>`<option value="${esc(v)}" ${v===current?'selected':''} ${off?'disabled':''}>${esc(t)}</option>`).join('')}</select>`
-const pages=[['home','系统概览','grid'],['evolve','递归自进化','flow'],['one','任务试验','tune'],['loop','反馈与训练','flow'],['history','迭代验证','layers'],['models','策略版本','chip'],['lab','对照评测','chart'],['data','研究任务数据','verified']]
+const pages=[['home','系统概览','grid'],['evolve','反馈驱动策略优化','flow'],['one','任务试验','tune'],['loop','反馈与训练','flow'],['history','迭代验证','layers'],['models','策略版本','chip'],['lab','对照评测','chart'],['data','研究任务数据','verified']]
 const researchPages=['evolve','one','loop','models','history','lab','data']
 const tabs=['批量试验','逐轮用量','预算调整依据','答案核验','失败记录','尝试顺序','训练样本筛选','方案筛选','新旧策略对比']
 // 只转换界面说明，原始实验记录和导出文件沿用采集时的内容。
@@ -228,13 +228,13 @@ function resources(){
 function render(){
  const [p,t]=route()
  $('nav').innerHTML='<small>系统入口</small><a href="#home" class="'+(p==='home'?'active':'')+'">'+ico('grid')+'系统概览</a>'+
-  '<small>核心研究</small><a href="#evolve" class="coreNav '+(researchPages.includes(p)?'active':'')+'">'+ico('flow')+'递归自进化<span>核心</span></a>'+
+  '<small>核心研究</small><a href="#evolve" class="coreNav '+(researchPages.includes(p)?'active':'')+'">'+ico('flow')+'反馈驱动策略优化</a>'+
   '<small>科学数据供给</small>'+[
    ['receive','数据接收','verified'],['library','张量资源','layers'],['science','检索与供给','tune'],['history','使用与反馈','history']
   ].map(([id,label,icon])=>'<a href="tools.html#'+id+'">'+ico(icon)+label+'</a>').join('')
- $('#crumb').textContent='课题五　 /　 '+(researchPages.includes(p)&&p!=='evolve'?'递归自进化　 /　 ':'')+t
+ $('#crumb').textContent='课题五　 /　 '+(researchPages.includes(p)&&p!=='evolve'?'反馈驱动策略优化　 /　 ':'')+t
  $('#researchControls').hidden=!researchPages.includes(p)
- const tabs=researchPages.includes(p)?'<div class="researchTabs" aria-label="递归自进化研究流程">'+researchPages.map(id=>{
+ const tabs=researchPages.includes(p)?'<div class="researchTabs" aria-label="反馈驱动策略优化研究流程">'+researchPages.map(id=>{
   const title=id==='evolve'?'机制总览':pages.find(x=>x[0]===id)[1]
   return '<a href="#'+id+'" class="'+(id===p?'selected':'')+'" '+(id===p?'aria-current="page"':'')+'>'+title+'</a>'
  }).join('')+'</div>':''

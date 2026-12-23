@@ -86,7 +86,7 @@ async function persist(records){
 function header(){
  $('#top').innerHTML=`<div class="wrap navWrap"><a class="brand" href="#science" data-action="nav:science"><img src="./logo.svg" alt="">数据张量</a>
  <nav aria-label="主导航">${[['receive','verified','数据接收'],['library','db','张量资源'],['science','layers','检索与供给'],['home','grid','表示配置'],['bench','flask','复用实验'],['history','history','运行记录']].map(([k,i,t])=>btn('nav:'+k,ico(i,17)+t,'navBtn '+(page===k?'on':''),page===k?'aria-current="page"':'')).join('')}</nav>
- <div class="headTools"><a class="evolutionEntry" href="./index.html#evolve">递归自进化</a><a class="plain" href="./">系统概览</a><details class="extraTools"><summary>更多工具</summary><div>${btn('nav:hub','图文实验室','plain')}${btn('nav:supply','单次供给','plain')}<a href="./cases.html">模拟案例</a>${btn('guide','演示指南','plain')}${btn('screen','切换全屏','plain')}</div></details></div></div>`
+ <div class="headTools"><a class="evolutionEntry" href="./index.html#evolve">反馈驱动策略优化</a><a class="plain" href="./">系统概览</a><details class="extraTools"><summary>更多工具</summary><div>${btn('nav:hub','图文实验室','plain')}${btn('nav:supply','单次供给','plain')}<a href="./cases.html">模拟案例</a>${btn('guide','演示指南','plain')}${btn('screen','切换全屏','plain')}</div></details></div></div>`
 }
 function pick(label,k,opts,disabled=false){
  return `<label class="group">${label}<span class="selectWrap"><select aria-label="${label}" data-config="${k}" ${disabled?'disabled':''}>${opts.map(([v,n])=>`<option value="${v}" ${c[k]===v?'selected':''}>${n}</option>`).join('')}</select>${ico('chevron',16)}</span></label>`
