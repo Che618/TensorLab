@@ -1,6 +1,7 @@
 import {api,browserMode} from './supply.mjs'
 import {ico} from './icons.mjs'
 import {experimentCSV} from './export-v8.mjs'
+import {overview,evolution} from './evolution-view.mjs'
 const $=s=>document.querySelector(s), main=$('main')
 const esc=x=>String(x??'—').replace(/[&<>'"]/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[k]))
 const fmt=n=>n==null?'—':typeof n==='number'?n.toLocaleString('zh-CN'):esc(n)
@@ -10,14 +11,15 @@ const btn=(op,title,cl='',off=false)=>`<button data-op="${op}" class="${cl}" ${o
 const link=(href,title,cl='')=>`<a href="${href}" class="button ${cl}">${title}</a>`
 const tag=(s,cl='')=>`<span class="pill ${cl}">${esc(s)}</span>`
 const panel=(title,body,action='')=>`<section class="panel"><div class="spread"><h2>${title}</h2>${action}</div>${body}</section>`
-const hero=(title,sub,action='')=>`<div class="hero spread"><div><div class="eyebrow">科学数据　 /　 预算实验台</div><h1>${title}</h1><p>${sub}</p></div><div class="row">${action}</div></div>`
+const hero=(title,sub,action='')=>`<div class="hero spread"><div><div class="eyebrow">科学数据　 /　 供给与持续优化</div><h1>${title}</h1><p>${sub}</p></div><div class="row">${action}</div></div>`
 const metrics=rows=>`<div class="metrics">${rows.map(([a,b,c])=>`<div class="metric"><span>${a}</span><strong>${b}</strong><small>${c||''}</small></div>`).join('')}</div>`
 const note=(s,w=false)=>`<div class="notice ${w?'warn':''}">${s}</div>`
 const pre=x=>`<pre>${esc(typeof x==='string'?x:JSON.stringify(x,null,2))}</pre>`
 const details=(s,h)=>`<details><summary>${s}</summary>${h}</details>`
 const table=(heads,rows)=>rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="empty">暂无相应记录</p>'
 const select=(id,items,current)=>`<select id="${id}">${items.map(([v,t,off])=>`<option value="${esc(v)}" ${v===current?'selected':''} ${off?'disabled':''}>${esc(t)}</option>`).join('')}</select>`
-const pages=[['home','实验概览','grid'],['one','单题预算试验','tune'],['loop','批量预算优化','flow'],['history','历史记录与对比','layers'],['models','策略审核与发布','chip'],['lab','方法效果对比','chart'],['data','数据张量','verified']]
+const pages=[['home','系统概览','grid'],['evolve','递归自进化','flow'],['one','任务试验','tune'],['loop','反馈与训练','flow'],['history','迭代验证','layers'],['models','策略版本','chip'],['lab','对照评测','chart'],['data','研究任务数据','verified']]
+const researchPages=['evolve','one','loop','models','history','lab','data']
 const tabs=['批量试验','逐轮用量','预算调整依据','答案核验','失败记录','尝试顺序','训练样本筛选','方案筛选','新旧策略对比']
 // 只转换界面说明，原始实验记录和导出文件沿用采集时的内容。
 const methodNames={
@@ -59,6 +61,10 @@ const nameOf=id=>esc(S.datasets.find(x=>x.id===id)?.name)
 const popup=h=>{$('#modal').innerHTML=h;$('#popup').showModal()}
 const toast=s=>{clearTimeout(timer);$('#toast').textContent=s;$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,4800)}
 const useTrial=r=>{trial=r;round=0}
+const learningAction=()=>{
+ const existing=S.studies.find(x=>x.batch===batch)
+ return btn(existing?'study:'+existing.id:'learn',existing?'查看本批反馈与训练':'运行反馈与训练','primary')
+}
 function save(filename,obj){
  const a=document.createElement('a')
  a.download=filename
@@ -85,7 +91,6 @@ async function refresh(load=false){
   useTrial(await detail('single',S.singles[0]?.id)||transfer?.details[1][0]||study?.runs[0])
  }
 }
-const sum=(items,key)=>items.reduce((s,x)=>s+x[key],0)
 function chart(vals,labels,color='#2056cb',quality=false){
  if(!vals.length||vals.some(x=>x==null))return '<p class="empty">无完整计量</p>'
  const max=quality?1:Math.max(1,...vals)*1.12
@@ -107,23 +112,13 @@ function comparison(pair,title){
  const y=pair.details[1][i];return [esc(r.source),r.initial_budget,y.initial_budget,fmt(r.total),fmt(y.total),btn(`pair:${pair===transfer?'transfer':'study'}:${i}`,'查看','text')]}))))
 }
 function home(){
- const m=transfer?.new||study?.validation?.new
- const prev=transfer?.old||study?.validation?.old
- const live=S.transfers.filter(x=>x.version===S.active)
- const net=live.length?sum(live,'net')-live[0].discovery:null
- const latest=transfer||study
- const title=transfer?'最近一次新批次对比':study?'最近独立验证':'尚无训练记录'
- const tasks=S.studies.reduce((n,s)=>n+S.datasets.find(d=>d.id===s.batch).counts.train,0)
- return hero('任务质量与用量概览','对比新旧策略的成功率和总用量，查看节省的用量能否抵消策略更新成本。',link('#one','单题预算试验')+btn('tab:0','查看批量优化 →','primary'))+
- panel('课题五 · 科学数据按需供给',`<p>接收上游已审核的优质数据，登记来源与版本，组织张量和检索索引，再按任务提供可追溯的片段与资源。</p><div class="flow">${[['接收登记','提供方、版本与审核依据'],['资源组织','编码、索引与依赖'],['检索供给','核对片段并导出清单'],['复用追溯','查看复用及供给记录']].map(([a,b])=>`<div><b>${a}</b><small>${b}</small></div>`).join('')}</div><div class="row">${link('tools.html#science','进入数据张量','primary')}${link('#one','进入预算试验')}</div><p>下方为独立的预算研究结果。三领域资源示例与水温预算实验分别验证。</p>`)+
- `<section class="banner"><div><span>当前预算方式　/　${S.active}</span><h2>${model?'根据历史记录预测':'按预设规则估算'}</h2><p>${model?.rows.length||0} 条合格训练样本　·　${S.studies.length} 轮更新　·　${tasks} 个训练任务　·　${S.singles.length} 次单题试验</p></div><div><span>当前版本累计净节省量 · 离线估算</span><strong>${fmt(net)}</strong><small>${live.length?`新批次节省量 ${fmt(sum(live,'net'))} − 更新成本 ${fmt(live[0].discovery)}`:'批准新策略并在新批次对比后计算'}</small></div></section>`+
- metrics([['平均预算 · 首轮 → 选中答案',m?`${fmt(m.initial_budget)} → ${fmt(m.final_budget)}`:'—',title],['总用量 · 含全部尝试',m?`${fmt(prev.total)} → ${fmt(m.total)}`:'—','旧策略 → 新策略'],['成功率',m?`${pct(prev.rate)} → ${pct(m.rate)}`:'—',`新策略首轮 ${pct(m?.first_rate)}`],['平均调用次数',fmt(m?.iterations),`使用历史的任务 ${fmt(m?.neighbors)}`]])+
- panel('预算优化流程',`<div class="flow">${[['one','试验单题预算','查看每轮用量与答案'],['loop','批量优化预算','重复试验并筛选训练样本'],['models','审核新策略','检查验证结果并批准发布'],['history','对比新旧策略','在新批次检查节省效果']].map(([p,t,s],i)=>`<a href="#${p}"><i>0${i+1}</i><b>${t}</b><small>${s}</small></a>`).join('')}</div>`,tag('本地训练 · 模拟回答'))+
- note('教学数据和离线回答均为模拟。用量按输入和输出的文本长度估算，不能据此计算真实模型的 Token 节省率。')+
- (latest?comparison(transfer||study.validation,`${title} · ${nameOf(latest.batch)}　${latest.parent} → ${latest.version}`):panel('开始第一轮',`<p>系统会记录每次尝试，用一组题筛选方案，再用另一组题检查质量和用量。此操作不访问外部模型。</p>`+btn('learn','开始批量优化','primary')))
+ return overview({hero,panel,link,tag,metrics,S,fmt})
+}
+function evolve(){
+ return evolution({hero,panel,link,btn,tag,metrics,note,table,fmt,pct,esc,explain,S,study,transfer,model,learnAction:learningAction()})
 }
 function one(){
- return hero('单题预算试验','选择一道题，设置建议输出长度，逐轮检查答案和实际用量。模型可以超出建议长度，实际输出仍受上限约束。',btn('tab:0','查看批量优化'))+
+ return hero('任务执行与预算调整','选择一道题，设置建议输出长度，逐轮检查答案和实际用量。模型可以超出建议长度，实际输出仍受上限约束。',btn('tab:0','查看批量优化'))+
  panel('选择题目与预算方式',`<div class="form">
  <label>训练题 ${select('task',data.train.map(t=>[t.task_id,t.source+' · '+t.task_type]))}</label>
  <label>初始预算方式 ${select('est',[['ridge','使用当前策略'],['knn','参考相似题目'],['rule','按题目特征估算'],['fixed','固定预算'],['ETT-Z','外部预算提示 · 未接入'],['ETT-O','外部预算提示与示例 · 未接入']])}</label>
@@ -151,7 +146,7 @@ const attempts=a=>table(['轮次','建议预算','输入','输出','其中推理
 
 function learnPanel(){
  const r=study?.report
- return panel('批量试验与策略训练',`<p>当前选择 ${nameOf(batch)}。每道训练题运行两次。系统从稳定合格的回答中选出低成本预算，训练并比较三种方案，再用独立题目验证。每批只能训练一次，发布前需人工审核。</p><div class="row">${btn('learn','开始批量优化','primary')}${link('#models','策略审核')}${btn('settings','设置试验限制')}</div>`,tag('离线模拟 · 本地训练'))+
+ return panel('批量试验与策略训练',`<p>当前选择 ${nameOf(batch)}。每道训练题运行两次。系统从稳定合格的回答中选出低成本预算，训练并比较三种方案，再用独立题目验证。每批只能训练一次，发布前需人工审核。</p><div class="row">${learningAction()}${link('#models','策略审核')}${btn('settings','设置试验限制')}</div>`,tag('离线模拟 · 本地训练'))+
  (r?panel(`训练报告 ${study.version} · ${nameOf(study.batch)}`,metrics([['尝试次数',r.before,'含失败与重试'],['训练样本',r.after,`筛选前平均得分 ${pct(r.before_quality)}`],['失败记录',r.evidence.filter(e=>e.reason).length,'同题同预算合并'],['策略更新成本',fmt(study.cost),'含采集、方案筛选与验证']])+
  note(`复用已有训练记录 ${r.history_hits||0} 条，本轮新增成本 ${fmt(study.incremental)}。训练首轮建议与实际输出的平均绝对误差为 ${fmt(r.train.prediction_mae)}。`)+
  table(['来源','初始预算','选中预算','尝试次数','成功 / 失败','总成本','查看'],study.runs.map((x,i)=>[esc(x.source),x.initial_budget,fmt(x.final_budget),x.attempts.length,`${x.attempts.filter(a=>a.success).length} / ${x.attempts.filter(a=>!a.success).length}`,fmt(x.total),btn('trainRow:'+i,'逐轮查看','text')]))):'')
@@ -188,13 +183,13 @@ function evidence(){
  return comparison(study.validation,`独立验证 · ${study.parent} → ${study.version}`)+(transfer?comparison(transfer,`新批次验证 · ${nameOf(transfer.batch)}`):'')
 }
 function loop(){
- return hero('批量预算优化','批量尝试不同的输出预算，核验答案并筛选训练样本，再比较新旧策略的质量和用量。')+
+ return hero('反馈积累与策略训练','批量尝试不同的输出预算，核验答案并筛选训练样本，再比较新旧策略的质量和用量。')+
  `<div class="steps sub">${tabs.map((t,i)=>btn('tab:'+i,t,i===tab?'selected':'')).join('')}</div>`+
  (tab===0?learnPanel():[1,2,3,5].includes(tab)?roundPanel():evidence())
 }
 function history(){
  const live=S.transfers.filter(x=>x.version===S.active)
- return hero('历史记录与对比','在未参与训练的新批次上，用相同题目比较当前策略与上一版策略。',btn('transfer','对比当前批次','primary',S.active==='P0'))+
+ return hero('新旧策略迭代验证','在未参与训练的新批次上，用相同题目比较当前策略与上一版策略。',btn('transfer','对比当前批次','primary',S.active==='P0'))+
  (transfer?comparison(transfer,`对比结果 · ${nameOf(transfer.batch)}　${transfer.parent} → ${transfer.version}`)+
  note(`本版更新成本 ${fmt(transfer.discovery)}　·　预计需 ${fmt(transfer.payback)} 题抵消更新成本。按本批平均每题节省量推算，检查未通过时不预测。`)+btn('json:transfer','导出对比结果'):note('批准首批策略后，在顶部选择新批次，再点击“对比当前批次”。'))+
  panel('批次对比记录',table(['新批次','版本','题数','总成本差','质量与成本','操作'],S.transfers.map(x=>[nameOf(x.batch),x.version,x.n,fmt(x.net),explain(x.reason||'通过'),btn('transferView:'+x.id,'查看','text')])),tag(`当前版 ${live.length} 次对比`))+
@@ -203,7 +198,7 @@ function history(){
  (study?panel('训练明细',`<div class="row">${btn('tab:4','失败样本')}${btn('tab:6','合格样本')}${btn('tab:0','全部训练记录')}</div>`):'')
 }
 function models(){
- return hero('策略审核与发布','审核新策略的验证结果。批准后，仅更新本地预算预测方式，在线模型不受影响。',btn('learn','开始批量优化','primary')+btn('rollback','恢复上一版本','danger',S.active==='P0'))+
+ return hero('预算策略版本','审核新策略的验证结果。批准后，仅更新本地预算预测方式，在线模型不受影响。',learningAction()+btn('rollback','恢复上一版本','danger',S.active==='P0'))+
  panel(`生效版本 · ${S.active}`,`<p>${model?`已加载 ${model.rows.length} 条合格训练样本及 ${model.evidence.length} 条成功与失败记录。`:'当前按预设规则估算预算。训练并批准新策略后，可根据历史记录预测。'} 网关${S.gateway?'已配置地址，尚未检测':'未配置'}。外部预算预测服务尚未接入。</p>`+
  `<div class="row">${link('#one','设置单题预算方式')}${btn('settings','试验参数')}${model?btn('json:model','导出当前模型'):''}</div>`)+
  panel('版本审核',table(['版本','上一版本','训练批次','训练样本','验证结果','操作'],S.studies.map(x=>[x.version,x.parent,nameOf(x.batch),x.after,explain(x.reason||'验证通过'),btn('inspect:'+x.id,'报告','text')+' '+btn('publish:'+x.id,'批准发布','',!!x.reason||x.parent!==S.active||S.events.some(e=>e.old===x.version&&e.reason==='回滚'))])))+
@@ -224,19 +219,26 @@ function experiments(){
  panel('实验历史',table(['时间','数据','版本','重复','进度','操作'],S.jobs.map(x=>[date(x.timestamp),nameOf(x.batch)+' · '+splitName(x.split),x.version,x.reps,`${x.done}/${x.total}`,btn('job:'+x.id,'加载','text',running)])))
 }
 function resources(){
- return hero('数据张量','接收上游优质数据，登记来源、准备表示、检索供给并追溯使用。下方另列预算研究的任务数据。')+
- panel('数据张量',`<p>科学场景演示、通用图文处理和资源管理分别进入对应页面。</p><div class="flow">${[['science','科学数据示例','海洋、天文与生命科学的输入和效果'],['library','张量资源','来源、版本与张量详情'],['home','表示配置','文件导入与表示参数'],['bench','复用实验','比较不同复用策略'],['history','运行记录','执行过程与复用记录']].map(([p,t,d])=>`<a href="tools.html#${p}"><b>${t}</b><small>${d}</small></a>`).join('')}</div>`)+
+ return hero('研究任务数据','管理预算研究的训练、开发、验证与测试划分。上游优质数据的接收与供给通过左侧工作区进入。')+
  panel('预算实验批次',table(['来源','版本','训练','开发','验证','测试'],S.datasets.map(x=>[nameOf(x.id),x.id,...['train','dev','val','test'].map(k=>x.counts[k])])))+
- panel('导入预算实验任务',`<p>JSON 文件须分为训练、开发、验证和测试四组，题目不能重复。每题 2–24 行，时间递增、单位一致，参考值为数值与单位。已有来源和规范化原文不能重复。导入前还需按记录模板和时间检查各组是否独立。</p><div class="form"><label>版本名<input id="datasetName" maxlength="70"></label><label>任务文件<input id="datasetFile" type="file" accept=".json"></label></div><label><input id="consent" type="checkbox"> 已确认授权、脱敏、参考值及分区复核</label><div class="row tight">${btn('template','下载 JSON 示例')}${btn('import','校验并导入','primary')}</div>`)+
- panel('可选辅助工具',`<p>文字识别、图文对齐与归档位于数据张量的“更多工具”。演示主流程从上游已审核记录开始。</p><div class="row">${link('tools.html#hub','文字识别与归档 ↗')}</div>`)
+ panel('导入预算实验任务',`<p>JSON 文件须分为训练、开发、验证和测试四组，题目不能重复。每题 2–24 行，时间递增、单位一致，参考值为数值与单位。已有来源和规范化原文不能重复。导入前还需按记录模板和时间检查各组是否独立。</p><div class="form"><label>版本名<input id="datasetName" maxlength="70"></label><label>任务文件<input id="datasetFile" type="file" accept=".json"></label></div><label><input id="consent" type="checkbox"> 已确认授权、脱敏、参考值及分区复核</label><div class="row tight">${btn('template','下载 JSON 示例')}${btn('import','校验并导入','primary')}</div>`)
 }
 
 
 function render(){
  const [p,t]=route()
- $('nav').innerHTML=pages.map(([k,s,i],j)=>(j===0?'<small>预算试验</small>':j===3?'<small>记录与管理</small>':'')+`<a href="#${k}" class="${p===k?'active':''}">${ico(i)}${s}</a>`).join('')
- $('#crumb').textContent='课题五　 /　 '+t
- main.innerHTML=({home,one,loop,history,models,lab:experiments,data:resources})[p]()
+ $('nav').innerHTML='<small>系统入口</small><a href="#home" class="'+(p==='home'?'active':'')+'">'+ico('grid')+'系统概览</a>'+
+  '<small>核心研究</small><a href="#evolve" class="coreNav '+(researchPages.includes(p)?'active':'')+'">'+ico('flow')+'递归自进化<span>核心</span></a>'+
+  '<small>科学数据供给</small>'+[
+   ['receive','数据接收','verified'],['library','张量资源','layers'],['science','检索与供给','tune'],['history','使用与反馈','history']
+  ].map(([id,label,icon])=>'<a href="tools.html#'+id+'">'+ico(icon)+label+'</a>').join('')
+ $('#crumb').textContent='课题五　 /　 '+(researchPages.includes(p)&&p!=='evolve'?'递归自进化　 /　 ':'')+t
+ $('#researchControls').hidden=!researchPages.includes(p)
+ const tabs=researchPages.includes(p)?'<div class="researchTabs" aria-label="递归自进化研究流程">'+researchPages.map(id=>{
+  const title=id==='evolve'?'机制总览':pages.find(x=>x[0]===id)[1]
+  return '<a href="#'+id+'" class="'+(id===p?'selected':'')+'" '+(id===p?'aria-current="page"':'')+'>'+title+'</a>'
+ }).join('')+'</div>':''
+ main.innerHTML=tabs+({home,evolve,one,loop,history,models,lab:experiments,data:resources})[p]()
 }
 function go(p){if(route()[0]!==p)location.hash=p;render();window.scrollTo(0,0)}
 async function runJob(j){

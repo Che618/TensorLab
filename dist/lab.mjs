@@ -34,7 +34,7 @@ function timings(r){
  ${table(['执行步骤','历史命中耗时','历史重算耗时','本次耗时','决策依据'],r.steps.map(s=>[escape(s.name),s.estimatedRead==null?'—':ms(s.estimatedRead),s.estimatedBuild==null?'—':ms(s.estimatedBuild),ms(s.ms),stepReason(s.reason)]))}
  <p>同一节点至少采集三次命中样本后，若校验中位数超过重算估计的 ${r.threshold??1.25} 倍再加 0.2 ms，则尝试重算。仅估计当前会话的算子耗时，未计写盘。</p></details></section>`
 }
-let page=location.hash.startsWith('#science')?'science':['home','library','bench','history','hub','supply'].includes(location.hash.slice(1))?location.hash.slice(1):'home',src,c,run,outputs,tab=0,query='',timer,busy=false,persistent=true,full=false,preview=null,err='',report,filter='all',sort='created',needle='',limit=36
+let page=location.hash.startsWith('#science')?'science':['receive','home','library','bench','history','hub','supply'].includes(location.hash.slice(1))?location.hash.slice(1):'home',src,c,run,outputs,tab=0,query='',timer,busy=false,persistent=true,full=false,preview=null,err='',report,filter='all',sort='created',needle='',limit=36
 const cache=new Map(),sources=new Map(),tasks=[],reports=[]
 const image=()=>src.mode==='image'
 const scientific=()=>scienceCases.find(s=>s.id===src.scienceCase)
@@ -85,8 +85,8 @@ async function persist(records){
 }
 function header(){
  $('#top').innerHTML=`<div class="wrap navWrap"><a class="brand" href="#science" data-action="nav:science"><img src="./logo.svg" alt="">数据张量</a>
- <nav aria-label="主导航">${[['science','layers','科学数据示例'],['library','db','张量资源'],['home','grid','表示配置'],['bench','flask','复用实验'],['history','history','运行记录']].map(([k,i,t])=>btn('nav:'+k,ico(i,17)+t,'navBtn '+(page===k?'on':''),page===k?'aria-current="page"':'')).join('')}</nav>
- <div class="headTools"><a class="plain" href="./">返回算法台</a><details class="extraTools"><summary>更多工具</summary><div>${btn('nav:hub','图文实验室','plain')}${btn('nav:supply','单次供给','plain')}<a href="./cases.html">模拟案例</a>${btn('guide','演示指南','plain')}${btn('screen','切换全屏','plain')}</div></details></div></div>`
+ <nav aria-label="主导航">${[['receive','verified','数据接收'],['library','db','张量资源'],['science','layers','检索与供给'],['home','grid','表示配置'],['bench','flask','复用实验'],['history','history','运行记录']].map(([k,i,t])=>btn('nav:'+k,ico(i,17)+t,'navBtn '+(page===k?'on':''),page===k?'aria-current="page"':'')).join('')}</nav>
+ <div class="headTools"><a class="evolutionEntry" href="./index.html#evolve">递归自进化</a><a class="plain" href="./">系统概览</a><details class="extraTools"><summary>更多工具</summary><div>${btn('nav:hub','图文实验室','plain')}${btn('nav:supply','单次供给','plain')}<a href="./cases.html">模拟案例</a>${btn('guide','演示指南','plain')}${btn('screen','切换全屏','plain')}</div></details></div></div>`
 }
 function pick(label,k,opts,disabled=false){
  return `<label class="group">${label}<span class="selectWrap"><select aria-label="${label}" data-config="${k}" ${disabled?'disabled':''}>${opts.map(([v,n])=>`<option value="${v}" ${c[k]===v?'selected':''}>${n}</option>`).join('')}</select>${ico('chevron',16)}</span></label>`
@@ -122,6 +122,17 @@ function home(){
 }
 function science(){
  return scienceView({selected:scientific(),ready:current(),run,config:c,output:outputs?.[4]||outputs?.[3],heading,btn,tag,escape,ms,shape,viewer,pending:pendingView,decision,table,flow:collectionFlow()})
+}
+function reception(){
+ const rows=[...sources.values()].reverse().map(s=>{
+  const r=receiptOf(s)
+  return [escape(s.name),s.sample!=null?'合成示例':'用户导入',r?escape(r.domain):'待登记',r?escape(r.provider):'待登记',r?escape(r.version):'—',r?escape(r.quality_ref):'尚未登记上游审核依据',
+   btn('receive:'+s.hash,r?'查看或追加登记':'登记来源','secondary sm')+' '+btn('use:'+s.hash,'查看表示','gateBtn')]
+ })
+ return heading('优质数据接收',btn('upload','导入已审核文件','primary')+btn('nav:science','使用三领域示例','secondary'))+
+ '<section class="panel"><h2>承接上游数据，保留来源与审核依据</h2><p>上游负责专业处理与科学质量审核。这里登记来源、提供方、版本和使用范围，保存原文件，再准备可检索与复用的表示。</p><p>导入后可预览表示。生成文本供给清单前，需要完成来源登记。教学数据保持合成标识。</p></section>'+
+ '<section class="panel sectionGap">'+title('verified','已收集的来源',tag(sources.size+' 份文件'))+table(['来源文件','性质','领域','提供方','版本','审核依据','操作'],rows)+'</section>'+
+ '<section class="panel sectionGap"><h2>登记后继续</h2><div class="scienceActions">'+btn('nav:library','查看张量资源','secondary')+btn('nav:science','检索与供给','primary')+btn('nav:history','查看接收记录','secondary')+'</div></section>'
 }
 function pendingView(){
  const prev=run?.src===src.hash&&!run.failed
@@ -294,7 +305,7 @@ function metrics(){
 function render(){
  header()
  app.dataset.page=page
- app.innerHTML=({home,science,library,bench,history,hub,supply:screen})[page]()+`<footer><span>${ico('db',15)}课题五 · 张量资源复用与按需供给　/　${persistent?'本地存储':'仅本次会话'} </span><span>本地演示　${btn('about','模型与数据说明','gateBtn')}</span></footer>`
+ app.innerHTML=({home,science,receive:reception,library,bench,history,hub,supply:screen})[page]()+`<footer><span>${ico('db',15)}课题五 · 张量资源复用与按需供给　/　${persistent?'本地存储':'仅本次会话'} </span><span>本地演示　${btn('about','模型与数据说明','gateBtn')}</span></footer>`
  if(page==='hub')openHub({run,src,cache,tasks,upload,go,ready:current()})
  else if(page==='supply')mount(run,outputs,current());else paint()
  if(page==='science'&&$('#latency5')&&current())$('#latency5').innerHTML=timings(run)
@@ -620,7 +631,7 @@ window.addEventListener('hashchange',()=>{
  const s=scienceCases.find(x=>location.hash==='#science-'+x.id)
  if(s&&src&&!busy&&(scientific()!==s||page!=='science')){
   action('science:'+s.id).catch(e=>show('操作失败','<p>'+escape(e.message)+'</p>'))
- }else if(src&&!busy&&['science','home','library','bench','history','hub','supply'].includes(location.hash.slice(1))){
+ }else if(src&&!busy&&['receive','science','home','library','bench','history','hub','supply'].includes(location.hash.slice(1))){
   action('nav:'+location.hash.slice(1)).catch(e=>show('操作失败','<p>'+escape(e.message)+'</p>'))
  }
 })
@@ -634,7 +645,7 @@ async function init(){
   for(const node of cache.values())node.hits=hitCounts.get(node.key)||0
   report=reports[0]
  }catch{persistent=false}
- const selected=page==='science'?(scienceCases.find(s=>location.hash==='#science-'+s.id)||scienceCases[0]):null
+ const selected=(page==='science'||page==='receive'&&!tasks.length)?(scienceCases.find(s=>location.hash==='#science-'+s.id)||scienceCases[0]):null
  if(selected){
   src=await sample('text',scienceIndex(selected));c=scienceConfig();full=false
   await start()
