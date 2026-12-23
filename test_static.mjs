@@ -36,6 +36,7 @@ try{
  const act=async x=>{
   const dialog=p.locator('dialog[open] [data-action="'+x+'"]')
   await (await dialog.count()?dialog.first():p.locator('[data-action="'+x+'"]').first()).click()
+  if(x.startsWith('nav:'))await p.waitForSelector('#app[data-page="'+x.slice(4)+'"]')
   await p.waitForFunction(()=>!document.querySelector('.processing'))
  }
  const ready=()=>p.waitForSelector('.scienceCase.selected')
@@ -61,6 +62,7 @@ try{
  assert.match(await p.locator('#version').innerText(),/P1/)
  assert.equal(await p.locator('[data-op^="publish:"]').first().isDisabled(),true)
  await p.locator('aside a[href="#evolve"]').click()
+ await p.waitForSelector('.researchTabs a.selected[href="#evolve"]')
  assert.match(await p.locator('main h1').innerText(),/递归自进化/)
  assert.match(await p.locator('main').innerText(),/本轮候选未通过/)
  for(const width of [900,390]){
