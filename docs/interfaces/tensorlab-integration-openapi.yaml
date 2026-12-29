@@ -1,0 +1,241 @@
+openapi: 3.1.0
+info:
+  title: TensorLab Integration Adapter API
+  version: 1.0.0
+  description: >-
+    TensorLab external-tool callback and authorized result retrieval API.
+    This service is separate from the static browser demonstration. Platform and
+    Donghua production URLs, schemas, and credentials must be agreed before deployment.
+servers:
+  - url: https://tensorlab.example.org
+    description: Placeholder; replace with the approved TLS endpoint.
+paths:
+  /healthz:
+    get:
+      operationId: health
+      summary: Health check
+      security: []
+      responses:
+        '200':
+          description: Service is available.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  service: { type: string, const: tensorlab-integration }
+                  protocol: { type: string, const: tensorlab-integration-1 }
+  /run:
+    post:
+      operationId: startTensorProcessingRun
+      summary: Accept a Token Factory external-tool callback
+      description: >-
+        Validates the callback, queues an asynchronous run, fetches the referenced
+        dataset from Donghua, transforms the supported numeric matrix, then publishes
+        one output dataset to the Token Factory open API. The callback secret is
+        independent of the per-run Token Factory run_token.
+      security:
+        - CallbackSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunCallback'
+            example:
+              run_no: RUN-20261229-001
+              task_no: TASK-20261229-001
+              run_token: platform-issued-per-run-token
+              api_base: https://factory.example/sci/api/v1/open
+              inputs_path: /tool-runs/RUN-20261229-001/inputs
+              params:
+                source_system: donghua
+                dataset_id: DH-DATA-001
+                dataset_version: v3
+                data_format: csv-matrix
+                source_ref: donghua:DH-DATA-001
+                metering_profile: factory-defined-v1
+      responses:
+        '200':
+          description: Callback accepted or idempotently replayed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '400':
+          description: Invalid callback or unsupported processing contract.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Callback authentication failed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: run_no was already used with another idempotency key.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Active run limit reached.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/tensorlab/runs/{run_no}/result:
+    get:
+      operationId: getTensorProcessingResult
+      summary: Read the completed result for Donghua or another authorized consumer
+      security:
+        - ResultApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/RunNo'
+      responses:
+        '200':
+          description: Completed result manifest and file references.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { type: integer, const: 0 }
+                  message: { type: string, const: ok }
+                  data: { $ref: '#/components/schemas/Result' }
+        '401':
+          description: Result API key missing or invalid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Run does not exist.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Result is not yet available.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/tensorlab/runs/{run_no}/files/{file_name}:
+    get:
+      operationId: downloadTensorProcessingOutput
+      summary: Download an authorized result file
+      security:
+        - ResultApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/RunNo'
+        - name: file_name
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
+      responses:
+        '200':
+          description: Result file with SHA-256 response header.
+          headers:
+            X-Content-SHA256:
+              schema: { type: string, pattern: '^[a-f0-9]{64}$' }
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/zip: { schema: { type: string, format: binary } }
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '401':
+          description: Result API key missing or invalid.
+        '404':
+          description: Run or file not found.
+components:
+  securitySchemes:
+    CallbackSecret:
+      type: apiKey
+      in: header
+      name: X-Tool-Callback-Token
+      description: Shared secret configured separately from run_token.
+    ResultApiKey:
+      type: apiKey
+      in: header
+      name: X-TensorLab-Result-Key
+      description: Server-to-server credential for Donghua or other result consumers.
+  parameters:
+    RunNo:
+      name: run_no
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$'
+  schemas:
+    RunCallback:
+      type: object
+      additionalProperties: false
+      required: [run_no, task_no, run_token, api_base, inputs_path, params]
+      properties:
+        run_no: { type: string, maxLength: 128 }
+        task_no: { type: string, maxLength: 128 }
+        run_token: { type: string, minLength: 16, maxLength: 512, writeOnly: true }
+        api_base: { type: string, format: uri }
+        inputs_path: { type: string, maxLength: 2048 }
+        timeout_sec: { type: [integer, 'null'], minimum: 1 }
+        idempotency_key: { type: [string, 'null'], maxLength: 128 }
+        params:
+          type: object
+          maxProperties: 64
+          description: >-
+            dataset_id and dataset_version may be passed directly. If omitted,
+            TensorLab resolves one Donghua source_ref/version from the Token Factory
+            inputs_path response. Exactly one dataset is supported in v1.
+          properties:
+            source_system: { type: string, const: donghua }
+            dataset_id: { type: [string, 'null'], maxLength: 128 }
+            dataset_version: { type: [string, 'null'], maxLength: 128 }
+            source_ref: { type: [string, 'null'], maxLength: 256 }
+            sha256: { type: [string, 'null'], pattern: '^[a-fA-F0-9]{64}$' }
+            data_format: { type: string, enum: [csv-matrix, json-matrix], default: csv-matrix }
+            operation: { type: string, const: prepare_tensor_and_index }
+            representation_contract: { type: string, const: tensorlab-representation-1 }
+            metering_profile: { type: [string, 'null'], maxLength: 128 }
+    Accepted:
+      type: object
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data:
+          type: object
+          required: [accepted, replayed, run_no, status]
+          properties:
+            accepted: { type: boolean, const: true }
+            replayed: { type: boolean }
+            run_no: { type: string }
+            status: { type: string, enum: [queued, running, succeeded, failed] }
+    Result:
+      type: object
+      required: [output_dataset_id, output_resource_id, manifest, lineage, metering, evaluation, files]
+      properties:
+        output_dataset_id: { type: [string, 'null'] }
+        output_resource_id: { type: string }
+        manifest: { type: object }
+        lineage: { type: object }
+        metering: { type: object }
+        evaluation: { type: object }
+        files:
+          type: array
+          items:
+            type: object
+            required: [file_name, size_bytes, sha256, download_path]
+            properties:
+              file_name: { type: string }
+              size_bytes: { type: integer, minimum: 0 }
+              sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+              download_path: { type: string }
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        ok: { type: boolean }
+        code: { type: string }
+        message: { type: string }

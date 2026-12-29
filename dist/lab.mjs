@@ -6,6 +6,7 @@ import {sample,source,io,npy,openDB,save,pictures,examples} from './io.mjs'
 import {scienceCases,scienceText,scienceIndex} from './science.mjs'
 import {scienceView} from './science-view.mjs'
 import {receive,makeDelivery} from './collection.mjs'
+import {makeFactoryPackage,makeToolOutputRequest,FACTORY_INPUT_SCHEMA,FACTORY_PACKAGE_SCHEMA,FACTORY_BRIDGE} from './factory-contract.mjs'
 const $=s=>document.querySelector(s),app=$('#app'),modal=$('#modal')
 const escape=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
 const btn=(a,t,cl='link',attrs='')=>`<button class="${cl}" data-action="${a}" ${attrs}>${t}</button>`
@@ -34,7 +35,7 @@ function timings(r){
  ${table(['执行步骤','历史命中耗时','历史重算耗时','本次耗时','决策依据'],r.steps.map(s=>[escape(s.name),s.estimatedRead==null?'—':ms(s.estimatedRead),s.estimatedBuild==null?'—':ms(s.estimatedBuild),ms(s.ms),stepReason(s.reason)]))}
  <p>同一节点至少采集三次命中样本后，若校验中位数超过重算估计的 ${r.threshold??1.25} 倍再加 0.2 ms，则尝试重算。仅估计当前会话的算子耗时，未计写盘。</p></details></section>`
 }
-let page=location.hash.startsWith('#science')?'science':['receive','home','library','bench','history','hub','supply'].includes(location.hash.slice(1))?location.hash.slice(1):'home',src,c,run,outputs,tab=0,query='',timer,busy=false,persistent=true,full=false,preview=null,err='',report,filter='all',sort='created',needle='',limit=36
+let page=location.hash.startsWith('#science')?'science':['receive','home','library','bench','history','factory','hub','supply'].includes(location.hash.slice(1))?location.hash.slice(1):'home',src,c,run,outputs,tab=0,query='',timer,busy=false,persistent=true,full=false,preview=null,err='',report,filter='all',sort='created',needle='',limit=36
 const cache=new Map(),sources=new Map(),tasks=[],reports=[]
 const image=()=>src.mode==='image'
 const scientific=()=>scienceCases.find(s=>s.id===src.scienceCase)
@@ -43,21 +44,20 @@ const receiptOf=s=>(sources.get(s.hash)?.receipts||s.receipts||[]).at(-1)
 const deliveries=()=>tasks.flatMap(t=>t.deliveries||[]).sort((a,b)=>b.timestamp-a.timestamp)
 let supplyDraft
 function collectionRecords(){
- const receipts=[...sources.values()].flatMap(s=>(s.receipts||[]).map(r=>[time(r.timestamp),escape(s.name),escape(r.domain),escape(r.provider),escape(r.version),escape(r.quality_ref),r.nature==='synthetic'?'合成演示':'上游审核声明',btn('receiptInfo:'+r.id,'查看')]))
- return '<section class="panel sectionGap">'+title('verified','接收登记',tag(receipts.length+' 条凭据'))+table(['时间','来源','领域','提供方','版本','审核依据','性质','凭据'],receipts)+'</section>'+
- '<section class="panel sectionGap">'+title('layers','供给清单记录',tag(deliveries().length+' 次生成'))+table(['时间','文件','请求','返回片段','来源凭据','操作'],deliveries().map(d=>[time(d.timestamp),escape(d.source.name),escape(d.query),d.fragments.length,escape(d.source.receipt.id),btn('deliveryInfo:'+d.id,'追溯')+' '+btn('deliveryExport:'+d.id,'导出')]))+'</section>'
+ const receipts=[...sources.values()].flatMap(s=>(s.receipts||[]).map(r=>[time(r.timestamp),escape(s.name),escape(r.domain),escape(r.provider),escape(r.version),escape(r.upstream_resource_ref||'未提供'),escape(r.quality_ref),r.nature==='synthetic'?'合成演示':'上游审核声明',btn('receiptInfo:'+r.id,'查看')]))
+ return '<section class="panel sectionGap">'+title('verified','接收登记',tag(receipts.length+' 条凭据'))+table(['时间','来源','领域','提供方','版本','上游资源编号','审核依据','性质','凭据'],receipts)+'</section>'+
+ '<section class="panel sectionGap">'+title('layers','供给清单记录',tag(deliveries().length+' 次生成'))+table(['时间','文件','请求','返回片段','来源凭据','操作'],deliveries().map(d=>[time(d.timestamp),escape(d.source.name),escape(d.query),d.fragments.length,escape(d.source.receipt.id),btn('deliveryInfo:'+d.id,'追溯')+' '+btn('deliveryExport:'+d.id,'清单')+' '+btn('factoryExport:'+d.id,'工厂交换包')]))+'</section>'
 }
 function collectionFlow(){
  const r=receiptOf(src)
  const supplied=deliveries().filter(d=>d.source.hash===src.hash).length
- return '<section class="panel collectionFlow"><div class="bar"><h2>数据接收到按需供给</h2>'+tag(r?'来源已登记':'来源待登记',r?'green':'neutral')+'</div><div class="collectionSteps">'+[
-  ['receive','1　接收登记',r?r.provider+' · '+r.version:'记录上游来源、版本与审核依据'],
-  ['dag','2　准备张量表示','查看编码、特征与依赖'],
-  ['supplyPreview','3　检索取用','核对片段，导出供给清单'],
-  ['quick:repeat','4　复用已有资源','重复请求，观察减少的计算'],
-  ['nav:history','5　记录与追溯',supplied?supplied+' 次供给记录':'查看接收、执行和供给记录']
+ return '<section class="panel collectionFlow"><div class="bar"><div><h2>Token 工厂 → 张量处理 → Token 工厂</h2><p class="subtle">处理结果以版本化交换包交回；线上 API 尚未连接。</p></div>'+tag('本地导出适配', 'blue')+'</div><div class="collectionSteps">'+[
+  ['receive','1　接收工厂资源',r?r.provider+' · '+r.version:'登记来源、版本与上游资源编号'],
+  ['dag','2　处理与复用','生成张量表示和检索索引'],
+  ['supplyPreview','3　形成供给结果','确认片段及来源映射'],
+  ['nav:history','4　导出交换包',supplied?supplied+' 份可追溯记录':'包含张量、计量和评估状态']
  ].map(([op,t,d])=>btn(op,'<b>'+t+'</b><small>'+escape(d)+'</small>','collectionStep')).join('')+
- '</div><p class="subtle">接收上游已审核的数据。库内准备编码与索引，保留原文件。专业质检与科学数据修复由上游完成。</p></section>'
+ '</div><div class="factoryFlowFoot"><span>'+(r?'当前来源已登记':'当前来源待登记')+' · 浏览器可导出本地交换包</span>'+btn('nav:factory','查看接口与运营字段','secondary sm')+'</div><p class="subtle">上游负责专业质检和科学数据处理；TensorLab 负责表示、索引、复用与计量证据。计价和贡献结算由 Token 工厂确定。</p></section>'
 }
 // 兼容旧任务记录，仅调整界面中的步骤说明。
 const stepReason=value=>escape((value||'').replace('指定全量加工','已选择重新执行全部步骤').replace('加工参数变化','工具参数变化'))
@@ -86,7 +86,7 @@ async function persist(records){
 function header(){
  $('#top').innerHTML=`<div class="wrap navWrap"><a class="brand" href="#science" data-action="nav:science"><img src="./logo.svg" alt="">数据张量</a>
  <nav aria-label="主导航">${[['receive','verified','数据接收'],['library','db','张量资源'],['science','layers','检索与供给'],['home','grid','表示配置'],['bench','flask','复用实验'],['history','history','运行记录']].map(([k,i,t])=>btn('nav:'+k,ico(i,17)+t,'navBtn '+(page===k?'on':''),page===k?'aria-current="page"':'')).join('')}</nav>
- <div class="headTools"><a class="evolutionEntry" href="./index.html#evolve">反馈驱动策略优化</a><a class="plain" href="./">系统概览</a><details class="extraTools"><summary>更多工具</summary><div>${btn('nav:hub','图文实验室','plain')}${btn('nav:supply','单次供给','plain')}<a href="./cases.html">模拟案例</a>${btn('guide','演示指南','plain')}${btn('screen','切换全屏','plain')}</div></details></div></div>`
+ <div class="headTools"><a class="evolutionEntry" href="./index.html#evolve">反馈驱动策略优化</a><a class="plain" href="./">系统概览</a><details class="extraTools"><summary>更多工具</summary><div>${btn('nav:factory','Token 工厂对接','plain')}${btn('nav:hub','图文实验室','plain')}${btn('nav:supply','单次供给','plain')}<a href="./cases.html">模拟案例</a>${btn('guide','演示指南','plain')}${btn('screen','切换全屏','plain')}</div></details></div></div>`
 }
 function pick(label,k,opts,disabled=false){
  return `<label class="group">${label}<span class="selectWrap"><select aria-label="${label}" data-config="${k}" ${disabled?'disabled':''}>${opts.map(([v,n])=>`<option value="${v}" ${c[k]===v?'selected':''}>${n}</option>`).join('')}</select>${ico('chevron',16)}</span></label>`
@@ -126,13 +126,44 @@ function science(){
 function reception(){
  const rows=[...sources.values()].reverse().map(s=>{
   const r=receiptOf(s)
-  return [escape(s.name),s.sample!=null?'合成示例':'用户导入',r?escape(r.domain):'待登记',r?escape(r.provider):'待登记',r?escape(r.version):'—',r?escape(r.quality_ref):'尚未登记上游审核依据',
+  return [escape(s.name),s.sample!=null?'合成示例':'用户导入',r?escape(r.domain):'待登记',r?escape(r.provider):'待登记',r?escape(r.version):'—',r?escape(r.upstream_resource_ref||'未提供'):'—',r?escape(r.quality_ref):'尚未登记上游审核依据',
    btn('receive:'+s.hash,r?'查看或追加登记':'登记来源','secondary sm')+' '+btn('use:'+s.hash,'查看表示','gateBtn')]
  })
  return heading('优质数据接收',btn('upload','导入已审核文件','primary')+btn('nav:science','使用三领域示例','secondary'))+
  '<section class="panel"><h2>承接上游数据，保留来源与审核依据</h2><p>上游负责专业处理与科学质量审核。这里登记来源、提供方、版本和使用范围，保存原文件，再准备可检索与复用的表示。</p><p>导入后可预览表示。生成文本供给清单前，需要完成来源登记。教学数据保持合成标识。</p></section>'+
- '<section class="panel sectionGap">'+title('verified','已收集的来源',tag(sources.size+' 份文件'))+table(['来源文件','性质','领域','提供方','版本','审核依据','操作'],rows)+'</section>'+
+ '<section class="panel sectionGap">'+title('verified','已收集的来源',tag(sources.size+' 份文件'))+table(['来源文件','性质','领域','提供方','版本','上游资源编号','审核依据','操作'],rows)+'</section>'+
  '<section class="panel sectionGap"><h2>登记后继续</h2><div class="scienceActions">'+btn('nav:library','查看张量资源','secondary')+btn('nav:science','检索与供给','primary')+btn('nav:history','查看接收记录','secondary')+'</div></section>'
+}
+function factoryIntegration(){
+ const receipts=[...sources.values()].flatMap(s=>s.receipts||[]),all=deliveries()
+ const latest=all[0],ready=!!latest&&tasks.some(t=>t.id===latest.execution?.run_id)
+ const latestRun=ready?tasks.find(t=>t.id===latest.execution.run_id):null
+ const tokenNode=latestRun?.mode==='text'?cache.get(latestRun.steps[3]?.key):null
+ const tokenUnits=Array.isArray(tokenNode?.output?.lengths)?tokenNode.output.lengths.reduce((n,v)=>n+v,0):null
+ const tokenUnit=tokenNode?.output?.token==='utf8'?'UTF-8 字节':'Unicode 码点'
+ const sample={run_no:'RUN-由 Token 工厂分配',task_no:'TASK-由 Token 工厂分配',run_token:'平台安全下发的运行令牌',api_base:'{TOKEN_FACTORY_OPEN_BASE}',
+  inputs_path:'/tool-runs/{run_no}/inputs',params:{operation:'prepare_and_index',representation_contract:'tensorlab-representation-1'}}
+ const collaboration=`<section class="panel sectionGap"><div class="bar"><h2>课题五协同分工</h2>${tag('统一平台主记录','blue')}</div><div class="collabRoles">${[
+  ['北航','Token 化工具','数据集 → Token 化 → Token 工厂','负责 Token 化；已可直接使用的数据可绕过该步骤'],
+  ['TensorLab','张量数据处理与优化','Token 工厂 → 张量处理 → Token 工厂','负责表示、索引、复用、供给、计量和反馈驱动策略优化'],
+  ['东华','数据接口与结果消费','东华接口 ↔ TensorLab','提供授权数据，并可通过结果查询接口读取产物'],
+  ['Token 工厂','统一运营与调度','创建任务 · 托管输出 · 计费核算','作为运行、数据集、结果和运营记录的主平台']
+ ].map(([name,role,flow,desc])=>`<article><div class="collabRoleHead"><b>${name}</b>${tag(role,'neutral')}</div><code>${flow}</code><p>${desc}</p></article>`).join('')}</div></section>`+
+ `<section class="panel sectionGap"><div class="bar"><h2>统一平台运行链路</h2>${tag('本地适配已具备','blue')}</div><div class="collabChain">${[
+  ['01','Token 工厂','创建运行、下发资源和参数','待真实联调'],['02','TensorLab','校验来源、调用东华、处理张量','本地适配已完成'],['03','张量优化','索引、复用、按需供给、反馈记录','平台可演示'],['04','结果回传','张量、来源链、计量和评估','交换包已完成'],['05','Token 工厂','统一托管、计费和贡献核算','规则待确认']
+ ].map(([n,name,desc,state],i)=>`<article><i>${n}</i><b>${name}</b><span>${desc}</span><em class="${i===1||i===2||i===3?'local':'pending'}">${state}</em></article>`).join('')}</div></section>`+
+ `<section class="panel sectionGap"><div class="bar"><h2>RSI 反馈驱动策略优化</h2>${tag('质量约束下优化','green')}</div><div class="rsiLoop">${[
+  ['执行','按任务选择证据、预算和张量资源'],['反馈','记录质量、用量、失败、重试、缓存和耗时'],['筛选','按失败原因和证据可靠性保留经验'],['更新','生成候选供给/预算策略'],['验证','在独立任务上检查质量与全过程成本'],['发布','通过则批准，失败则保留旧版本']
+ ].map(([name,desc],i)=>`<article><span>${i+1}</span><b>${name}</b><p>${desc}</p></article>`).join('')}</div><p class="subtle">目标是在任务质量不下降的前提下减少无效探索、重复计算和后续 Token 预算。三领域供给与预算研究的统一反馈闭环仍待真实任务验证。</p></section>`+
+ `<section class="panel sectionGap"><div class="bar"><h2>课题四表征接入计划</h2>${tag('等待真实样本','orange')}</div><div class="collabPlan"><article><b>课题四提供</b><span>向量、数据集版本、模型版本、维度、dtype、归一化、距离度量和原始证据映射。</span></article><article><b>TensorLab 接入</b><span>登记外部表征契约，检查空间兼容性，建立检索、复用和 lineage。</span></article><article><b>共同验证</b><span>用明确下游任务比较直接使用、复用和重算，记录质量、耗时、usage 和失败原因。</span></article><article><b>下一步</b><span>将真实任务反馈接入 RSI 跨批验证，判断收益能否覆盖探索、训练和验证开销。</span></article></div></section>`
+ return heading('协同集成与 Token 工厂对接',tag('本地适配已完成 · 真实联调待推进','orange')+btn('factoryContractSample','导出输入契约样例','secondary'))+
+ `<section class="factoryHero"><div><span class="factoryEyebrow">TENSORLAB EXCHANGE ADAPTER</span><h2>输入资源，处理张量，回传可核算的过程证据</h2><p>运行输入按契约校验；处理结果包括张量文件、来源与版本、资源复用轨迹、计量状态和评估边界。当前通过浏览器导出 JSON 交换包。</p></div><div class="factoryState"><b>本地模式</b><span>未配置 Token 工厂 API</span><small>${FACTORY_BRIDGE}<br>没有真实上游向量数据</small></div></section>`+
+ collaboration+
+ `<section class="factoryStats">${[['来源凭据',receipts.length,'已登记或演示'],['供给记录',all.length,'本地历史快照'],['可导出交换包',all.filter(d=>tasks.some(t=>t.id===d.execution?.run_id)).length,'含张量数据'],['数据编码单位',tokenUnits==null?'—':tokenUnits.toLocaleString('zh-CN'),tokenUnits==null?'无文本 Token ID 计量':tokenUnit+' · 未映射价格'],['模型 usage','未知/未调用','与数据编码计量分开'],['计费状态','待确认','金额由工厂核算']].map(([name,value,hint])=>`<article><small>${name}</small><b>${value}</b><span>${hint}</span></article>`).join('')}</section>`+
+ `<section class="panel sectionGap"><div class="bar"><h2>运行链路</h2>${tag('按工具接入协议适配','neutral')}</div><div class="factoryPipeline">${[['01','Token 工厂','资源 ID · 版本 · 文件摘要'],['02','TensorLab 接收','契约校验 · 来源凭据'],['03','张量处理','生成/复用 · 质量结构检查'],['04','结果回传','张量 · 来源链 · 计量记录'],['05','Token 工厂运营','计费 · 贡献认定 · 结算']].map(([n,name,desc],i)=>`<article><i>${n}</i><b>${name}</b><span>${desc}</span>${i===0||i===4?'<em>待平台联调</em>':i===3?'<em class="local">本地交换</em>':'<em class="ready">现有能力</em>'}</article>`).join('')}</div></section>`+
+ `<div class="factoryColumns"><section class="panel"><div class="bar"><h2>无界面运行上下文</h2><code>GET /tool-runs/{run_no}/inputs</code></div><p>按外部运行回调收到运行令牌和平台基址，再获取并校验数据集及文件；短期下载 URL 仅供本次运行暂存，不写入历史记录或交换包。字段在 TensorLab 内规范化为 <code>${FACTORY_INPUT_SCHEMA}</code>。</p><pre>${escape(JSON.stringify(sample,null,2))}</pre></section>`+
+ `<section class="panel"><div class="bar"><h2>输出交换包</h2><code>${FACTORY_PACKAGE_SCHEMA}</code></div><ul class="factoryList"><li><b>张量数据</b><span>实际数值、shape、dtype 和节点摘要</span></li><li><b>来源链路</b><span>接收凭据、原资源引用、文件哈希和片段位置</span></li><li><b>处理记录</b><span>工具配置、步骤版本、缓存命中和耗时</span></li><li><b>运营计量</b><span>数据 Token 化、模型 usage、张量元素、处理耗时分别记录</span></li><li><b>贡献引用</b><span>记录提供方与处理方声明，等待工厂核验</span></li><li><b>评估边界</b><span>结构检查与任务质量分开；未知字段不填 0</span></li></ul>${latest&&ready?btn('factoryExport:'+latest.id,'导出最近交换包','primary'):'<p class="factoryEmpty">完成一次文本供给后，可从运行记录导出对应交换包。</p>'}</section></div>`+
+ `<section class="panel sectionGap"><div class="bar"><h2>连接前待对齐</h2>${tag('不发送外部请求','orange')}</div><div class="factoryChecklist">${[['API 基址与 TLS','尚未提供','确定真实服务地址、证书及环境隔离'],['身份和权限','尚未提供','运行令牌、短期下载授权与撤销方式'],['Token 化口径','待双方定义','Tokenizer/表征版本、单位、输入与输出范围'],['价格与贡献规则','由工厂确定','价格表版本、贡献主体 ID、失败和重复消费规则'],['课题四资源','真实样本未提供','向量空间、原始证据映射与数据使用授权']].map(([a,b,c])=>`<article><b>${a}</b>${tag(b,'orange')}<span>${c}</span></article>`).join('')}</div><div class="scienceActions">${btn('nav:receive','登记或导入资源','secondary')}${btn('nav:history','查看供给与导出记录','primary')}</div></section>`
 }
 function pendingView(){
  const prev=run?.src===src.hash&&!run.failed
@@ -305,7 +336,7 @@ function metrics(){
 function render(){
  header()
  app.dataset.page=page
- app.innerHTML=({home,science,receive:reception,library,bench,history,hub,supply:screen})[page]()+`<footer><span>${ico('db',15)}课题五 · 张量资源复用与按需供给　/　${persistent?'本地存储':'仅本次会话'} </span><span>本地演示　${btn('about','模型与数据说明','gateBtn')}</span></footer>`
+ app.innerHTML=({home,science,receive:reception,library,bench,history,factory:factoryIntegration,hub,supply:screen})[page]()+`<footer><span>${ico('db',15)}课题五 · 张量资源处理与可追溯供给　/　${persistent?'本地存储':'仅本次会话'} </span><span>本地演示　${btn('about','模型与数据说明','gateBtn')}</span></footer>`
  if(page==='hub')openHub({run,src,cache,tasks,upload,go,ready:current()})
  else if(page==='supply')mount(run,outputs,current());else paint()
  if(page==='science'&&$('#latency5')&&current())$('#latency5').innerHTML=timings(run)
@@ -423,15 +454,17 @@ async function action(a){
   const target=sources.get(v||src.hash),s=scienceCases.find(x=>x.id===target?.scienceCase)
   if(!target)throw Error('来源文件不存在，请重新载入')
   const previous=receiptOf(target)
-  const fields=[['domain','科学领域',s?.domain||''],['project','来源课题或数据集',s?'上游科学数据场景演示':''],['provider','数据提供方',s?'教学合成示例':''],['version','来源版本',s?'demo-1':''],['quality_ref','上游审核依据',s?'合成记录，用于模拟已审核数据接收':''],['scope','允许的使用范围',s?'本地教学与系统演示':'']]
+  const fields=[['domain','科学领域',s?.domain||''],['project','来源课题或数据集',s?'上游科学数据场景演示':''],['provider','数据提供方',s?'教学合成示例':''],['version','来源版本',s?'demo-1':''],['quality_ref','上游审核依据',s?'合成记录，用于模拟已审核数据接收':''],['scope','允许的使用范围',s?'本地教学与系统演示':''],['upstream_resource_ref','上游资源编号（可选）',previous?.upstream_resource_ref||target.upstream_resource_ref||'']]
   return show('优质数据接收登记','<p>'+escape(target.name)+' · '+short(target.hash)+'</p><p>填写上游提供的来源和审核依据。此处登记声明，不执行领域专业质检。</p><input type="hidden" id="receiveHash" value="'+target.hash+'">'+fields.map(([k,label,value])=>'<label class="group">'+label+'<input id="rc-'+k+'" maxlength="500" value="'+escape(previous?.[k]||value)+'"></label>').join('')+
    '<label><input type="checkbox" id="receiveConfirm"> 已核对上游审核说明、来源版本和使用范围。合成示例仅登记为演示。</label>',btn('receiveSave','确认接收并登记','primary'))
  }
  if(id==='receiveSave'){
-  for(const el of [...modal.querySelectorAll('[id^="rc-"]'),$('#receiveConfirm')]){
+  for(const el of [...modal.querySelectorAll('[id^="rc-"]:not(#rc-upstream_resource_ref)'),$('#receiveConfirm')]){
    el.required=true
    if(!el.reportValidity())return
   }
+  $('#rc-upstream_resource_ref').setCustomValidity('')
+  if($('#rc-upstream_resource_ref').value.length>256){$('#rc-upstream_resource_ref').setCustomValidity('上游资源编号不能超过 256 字符');$('#rc-upstream_resource_ref').reportValidity();return}
   const target=sources.get($('#receiveHash').value)
   const fields=Object.fromEntries(['domain','project','provider','version','quality_ref','scope'].map(k=>[k,$('#rc-'+k).value]))
   const receipt=receive(target,fields,$('#receiveConfirm').checked)
@@ -474,10 +507,33 @@ async function action(a){
   json(delivery.id,delivery);return notify('供给清单已生成，可在运行记录中追溯')
   })
  }
+ if(id==='factoryExport'){
+  const d=deliveries().find(x=>x.id===v),owner=tasks.find(t=>t.id===d?.execution?.run_id)
+  if(!d||!owner)throw Error('找不到对应的供给或运行记录')
+  const feature=cache.get(d.representation.feature_key)
+  const tokenNode=owner.mode==='text'?cache.get(owner.steps[3]?.key):null
+  const pkg=makeFactoryPackage({delivery:d,run:owner,feature,tokenNode})
+  json(d.id+'-tensorlab-factory-package',pkg)
+  return notify('已导出 TensorLab 工厂交换包；计费状态与 Token 化单位仍为待确认/未测量。')
+ }
+ if(id==='factoryRequestExport'){
+  const d=deliveries().find(x=>x.id===v),owner=tasks.find(t=>t.id===d?.execution?.run_id)
+  if(!d||!owner)throw Error('找不到对应的供给或运行记录')
+  const feature=cache.get(d.representation.feature_key),tokenNode=owner.mode==='text'?cache.get(owner.steps[3]?.key):null
+  const pkg=makeFactoryPackage({delivery:d,run:owner,feature,tokenNode})
+  json(d.id+'-tool-output-request-body',makeToolOutputRequest(pkg))
+  return notify('已导出符合 /tool-runs/{run_no}/output 的 JSON 请求体；未发送请求。')
+ }
+ if(id==='factoryContractSample'){
+  const demo={schema:FACTORY_INPUT_SCHEMA,run_no:'由 Token 工厂分配',task_no:'由 Token 工厂分配',params:{operation:'prepare_and_index',representation_contract:'tensorlab-representation-1'},
+   datasets:[{dataset_id:'工厂资源 ID',version:'资源版本',sha256:'64 位 SHA-256',source_ref:'上游资源引用',files:[{file_name:'输入文件名',size_bytes:0,sha256:'文件摘要',download_ref:'短期下载引用'}]}],
+   note:'字段示意，不可作为真实任务提交；凭据应由宿主安全通道传递，不进入 params。'}
+  json('tensorlab-factory-input-contract-example',demo);return notify('已导出接口字段样例，示例值不代表真实平台数据。')
+ }
  if(id==='deliveryInfo'||id==='deliveryExport'){
   const d=deliveries().find(x=>x.id===v)
   if(id==='deliveryExport')return json(d.id,d)
-  return show('供给追溯','<p>以下为生成时的来源与索引快照。</p><pre>'+escape(JSON.stringify(d,null,2))+'</pre>',btn('deliveryExport:'+v,'导出供给包','primary'))
+  return show('供给追溯','<p>以下为生成时的来源与索引快照。回传请求体只构造不发送，较大结果需按工厂说明改用 multipart。</p><pre>'+escape(JSON.stringify(d,null,2))+'</pre>',btn('deliveryExport:'+v,'导出供给清单','secondary')+btn('factoryExport:'+v,'导出 TensorLab 交换包','secondary')+btn('factoryRequestExport:'+v,'导出工厂 output 请求体','primary'))
  }
  if(id==='science'){
   const s=scienceCases.find(x=>x.id===v)
@@ -631,7 +687,7 @@ window.addEventListener('hashchange',()=>{
  const s=scienceCases.find(x=>location.hash==='#science-'+x.id)
  if(s&&src&&!busy&&(scientific()!==s||page!=='science')){
   action('science:'+s.id).catch(e=>show('操作失败','<p>'+escape(e.message)+'</p>'))
- }else if(src&&!busy&&['receive','science','home','library','bench','history','hub','supply'].includes(location.hash.slice(1))){
+ }else if(src&&!busy&&['receive','science','home','library','bench','history','factory','hub','supply'].includes(location.hash.slice(1))){
   action('nav:'+location.hash.slice(1)).catch(e=>show('操作失败','<p>'+escape(e.message)+'</p>'))
  }
 })

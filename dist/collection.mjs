@@ -8,6 +8,9 @@ export function receive(source,fields,confirmed){
   if(!value||value.length>500)throw Error('请完整填写来源、版本、审核依据与使用范围，每项不超过 500 字')
   clean[key]=value
  }
+ const upstream=String(fields.upstream_resource_ref||'').trim()
+ if(upstream.length>256)throw Error('上游资源编号不能超过 256 字符')
+ clean.upstream_resource_ref=upstream||null
  return {id:'RCV-'+uid(),schema:'tensorlab-receipt-1',timestamp:Date.now(),
   source_hash:source.hash,source_name:source.name,
   nature:source.sample!=null?'synthetic':'upstream-declared',...clean,

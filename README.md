@@ -40,6 +40,9 @@ python -B bench_v8.py
 
 ## 文档与兼容入口
 
+- [系统总体结构与 Token 工厂接口](docs/10_TensorLab系统总体结构与Token工厂接口说明.md)
+- [东华与 Token 工厂集成服务部署/接口](docs/11_东华与Token工厂集成服务部署及接口文档.md) · [OpenAPI 文件](docs/interfaces/tensorlab-integration-openapi.yaml)
+- [课题五协同集成与 TensorLab 汇报口径](docs/12_课题五协同集成与TensorLab汇报口径.md)
 - [架构与运行](docs/V8系统架构与运行说明.md) · [核心算法](docs/V8核心算法设计.md) · [递归原理](docs/RSI递归自净化详细原理.md)
 - [模型接入与训练](docs/模型接入与训练说明.md) · [导师演示流程](docs/导师汇报与系统演示流程.md) · [完成情况与研究计划](docs/当前完成情况与后续研究计划.md)
 - [V7 实验室](http://127.0.0.1:8765/v7.html) · [数据与张量工具](http://127.0.0.1:8765/tools.html) · [V7 原审查](docs/02_现有系统代码审查.md)
